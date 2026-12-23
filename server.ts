@@ -16,6 +16,18 @@ app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 const guestSubmissionsStore: Record<string, any[]> = {};
 const sharedProjectsStore: Record<string, any> = {};
 
+// Share code store for repository sharing (shareCode -> { projectId, project, createdAt, expiresAt })
+const projectShareStore: Record<string, { projectId: string; project: any; createdAt: number; expiresAt: number }> = {};
+
+function generateShareCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No confusing chars
+  let code = '';
+  for (let i = 0; i < 12; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
 type AiRequestConfig = {
   baseUrl: string;
   apiKey: string;
@@ -1152,6 +1164,90 @@ app.get('/api/projects/:id', (req, res) => {
     return;
   }
   res.json({ project });
+});
+
+// Repository Share Code Endpoints
+app.post('/api/projects/share', (req, res) => {
+  const { projectId, expiresInHours = 168 } = req.body; // Default 7 days
+  if (!projectId) {
+    res.status(400).json({ error: 'Project ID is required' });
+    return;
+  }
+  const project = sharedProjectsStore[projectId];
+  if (!project) {
+    res.status(404).json({ error: 'Project not found. Sync the project first.' });
+    return;
+  }
+
+  const shareCode = generateShareCode();
+  const now = Date.now();
+  const expiresAt = now + expiresInHours * 60 * 60 * 1000;
+
+  projectShareStore[shareCode] = {
+    projectId,
+    project: { ...project, shareCode },
+    createdAt: now,
+    expiresAt,
+  };
+
+  res.json({
+    success: true,
+    shareCode,
+    shareUrl: `${req.protocol}://${req.get('host')}/import/${shareCode}`,
+    expiresAt,
+    expiresInHours,
+  });
+});
+
+app.get('/api/projects/share/:shareCode', (req, res) => {
+  const { shareCode } = req.params;
+  const shareData = projectShareStore[shareCode?.toUpperCase()];
+
+  if (!shareData) {
+    res.status(404).json({ error: 'Invalid or expired share code' });
+    return;
+  }
+
+  if (Date.now() > shareData.expiresAt) {
+    delete projectShareStore[shareCode];
+    res.status(410).json({ error: 'Share code has expired' });
+    return;
+  }
+
+  res.json({
+    success: true,
+    project: shareData.project,
+    shareCode,
+    createdAt: shareData.createdAt,
+    expiresAt: shareData.expiresAt,
+  });
+});
+
+app.post('/api/projects/import-share', (req, res) => {
+  const { shareCode } = req.body;
+  if (!shareCode) {
+    res.status(400).json({ error: 'Share code is required' });
+    return;
+  }
+
+  const shareData = projectShareStore[shareCode.toUpperCase()];
+  if (!shareData) {
+    res.status(404).json({ error: 'Invalid or expired share code' });
+    return;
+  }
+
+  if (Date.now() > shareData.expiresAt) {
+    delete projectShareStore[shareCode];
+    res.status(410).json({ error: 'Share code has expired' });
+    return;
+  }
+
+  // Return the project for client to import
+  res.json({
+    success: true,
+    project: shareData.project,
+    shareCode,
+  });
 });
 
 // Guest AI Patch Submissions API

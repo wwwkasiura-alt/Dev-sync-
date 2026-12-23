@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, KeyRound, Cpu, CheckCircle2, AlertCircle, Loader2, ShieldCheck, Trash2, ToggleRight, ToggleLeft, HelpCircle, Eye, EyeOff } from 'lucide-react';
+import { X, KeyRound, Cpu, CheckCircle2, AlertCircle, Loader2, ShieldCheck, Trash2, ToggleRight, ToggleLeft, HelpCircle, Eye, EyeOff, Share2, Copy, Check, Clock, Link, ExternalLink } from 'lucide-react';
 import {
   AiConfig,
   DEFAULT_AI_BASE_URL,
@@ -11,14 +11,16 @@ import {
   testAiConnection,
   clearAiConfig,
 } from '../lib/aiClient';
+import { Project } from '../types';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaved?: (config: AiConfig) => void;
+  activeProject?: Project | null;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved }) => {
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved, activeProject }) => {
   const [config, setConfig] = useState<AiConfig>(getAiConfig());
   const [e2bKey, setE2bKey] = useState(getE2BKey());
   const [status, setStatus] = useState<{ type: 'idle' | 'testing' | 'success' | 'error'; message: string }>({
@@ -28,6 +30,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const [showKey, setShowKey] = useState(false);
   const [showE2BKey, setShowE2BKey] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(true);
+  
+  // Share repo state
+  const [shareCode, setShareCode] = useState<string>('');
+  const [shareUrl, setShareUrl] = useState<string>('');
+  const [shareExpiresAt, setShareExpiresAt] = useState<number | null>(null);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [importShareCode, setImportShareCode] = useState('');
+  const [importLoading, setImportLoading] = useState(false);
+  const [importStatus, setImportStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message: string }>({
+    type: 'idle',
+    message: '',
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -35,6 +49,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       setE2bKey(getE2BKey());
       setStatus({ type: 'idle', message: '' });
       setAiEnabled(!!getAiConfig().apiKey);
+      // Clear share state when modal opens
+      setShareCode('');
+      setShareUrl('');
+      setShareExpiresAt(null);
+      setImportShareCode('');
+      setImportStatus({ type: 'idle', message: '' });
     }
   }, [isOpen]);
 
@@ -79,6 +99,73 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     if (!enabled) {
       setConfig({ ...config, apiKey: '' });
     }
+  };
+
+  const handleGenerateShare = async () => {
+    if (!activeProject) {
+      setStatus({ type: 'error', message: 'No active project to share' });
+      return;
+    }
+    setShareLoading(true);
+    setStatus({ type: 'idle', message: '' });
+    try {
+      const res = await fetch('/api/projects/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: activeProject.id, expiresInHours: 168 }), // 7 days
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to generate share code');
+      setShareCode(data.shareCode);
+      setShareUrl(data.shareUrl);
+      setShareExpiresAt(data.expiresAt);
+      setStatus({ type: 'success', message: 'Share code generated! Valid for 7 days.' });
+    } catch (err: any) {
+      setStatus({ type: 'error', message: err.message });
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleCopyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setStatus({ type: 'success', message: 'Share URL copied to clipboard!' });
+    } catch {
+      setStatus({ type: 'error', message: 'Failed to copy' });
+    }
+  };
+
+  const handleImportShare = async () => {
+    const code = importShareCode.trim().toUpperCase();
+    if (!code) {
+      setImportStatus({ type: 'error', message: 'Enter a share code' });
+      return;
+    }
+    setImportLoading(true);
+    setImportStatus({ type: 'loading', message: 'Fetching project...' });
+    try {
+      const res = await fetch('/api/projects/import-share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shareCode: code }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Import failed');
+      
+      setImportStatus({ type: 'success', message: 'Project ready to import!' });
+      // Trigger import via window event
+      window.dispatchEvent(new CustomEvent('import-shared-project', { detail: data.project }));
+    } catch (err: any) {
+      setImportStatus({ type: 'error', message: err.message });
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const formatTime = (ts: number) => {
+    return new Date(ts).toLocaleString();
   };
 
   return (
@@ -224,6 +311,163 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               </button>
             </div>
             <p className="text-[10px] text-slate-500">Used only when you spawn a cloud sandbox from the Mobile Bridge tab.</p>
+          </div>
+
+          {/* Repository Sharing Section */}
+          <div className="space-y-3 border-t border-slate-800 pt-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+              <Share2 className="h-4 w-4 text-emerald-400" />
+              <span>Share Repository</span>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Generate a unique share code to let others import this repository. Only users with the code can access it.
+            </p>
+
+            {activeProject ? (
+              <>
+                {!shareCode ? (
+                  <button
+                    type="button"
+                    onClick={handleGenerateShare}
+                    disabled={shareLoading}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {shareLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Generating Share Code...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-4 w-4" />
+                        <span>Generate Share Code (Valid 7 Days)</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="space-y-3 p-4 rounded-lg border border-emerald-500/30 bg-emerald-950/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="p-2 rounded bg-emerald-600/20 border border-emerald-500/30">
+                          <Share2 className="h-4 w-4 text-emerald-400" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-emerald-300">Share Code Ready</div>
+                          <div className="text-[10px] text-slate-400">
+                            Expires: {shareExpiresAt ? formatTime(shareExpiresAt) : 'Unknown'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-medium text-slate-400">Share Code</label>
+                        <div className="flex items-center gap-2">
+                          <code className="flex-1 bg-black/50 border border-slate-700 rounded px-3 py-2 font-mono text-xs text-emerald-300 break-all">
+                            {shareCode}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(shareCode);
+                              setStatus({ type: 'success', message: 'Share code copied!' });
+                            }}
+                            className="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
+                          >
+                            Copy
+                          </button>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <label className="mb-1 block text-[10px] font-medium text-slate-400">Share URL</label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={shareUrl}
+                            className="flex-1 bg-black/50 border border-slate-700 rounded px-3 py-2 font-mono text-xs text-slate-300"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleCopyShareUrl}
+                            className="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
+                          >
+                            Copy URL
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-emerald-500/20">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShareCode('');
+                          setShareUrl('');
+                          setShareExpiresAt(null);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800/50 text-xs text-slate-300 hover:bg-slate-700 border border-slate-700"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Generate New Code
+                      </button>
+                      <span className="text-[10px] text-slate-500 ml-auto">
+                        Old code will be invalidated
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="p-4 rounded-lg border border-slate-700/50 bg-black/50 text-center">
+                <p className="text-[11px] text-slate-400">Select a project first to enable sharing</p>
+              </div>
+            )}
+
+            {/* Import Shared Repository */}
+            <div className="space-y-3 border-t border-slate-800 pt-4 mt-4">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                <Link className="h-4 w-4 text-cyan-400" />
+                <span>Import Shared Repository</span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Enter a share code received from another DevSync user to import their repository.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={importShareCode}
+                  onChange={(e) => setImportShareCode(e.target.value.toUpperCase())}
+                  placeholder="Enter 12-char share code (e.g. A1B2C3D4E5F6)"
+                  className="flex-1 rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                  maxLength={12}
+                />
+                <button
+                  type="button"
+                  onClick={handleImportShare}
+                  disabled={importLoading || !importShareCode.trim()}
+                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
+                >
+                  {importLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Import'}
+                </button>
+              </div>
+              {importStatus.message && (
+                <div
+                  className={`flex items-center gap-2 rounded-lg border p-2 text-xs ${
+                    importStatus.type === 'error'
+                      ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
+                      : importStatus.type === 'success'
+                      ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
+                      : 'border-cyan-500/40 bg-cyan-950/40 text-cyan-200'
+                  }`}
+                >
+                  {importStatus.type === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : importStatus.type === 'error' ? <AlertCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                  <span>{importStatus.message}</span>
+                </div>
+              )}
+            </div>
           </div>
 
           {status.message && (

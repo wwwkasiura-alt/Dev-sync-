@@ -432,6 +432,27 @@ Clean starter repository created in CodeSquad Hub.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Listen for shared project import from SettingsModal
+  useEffect(() => {
+    const handleImport = (event: CustomEvent) => {
+      const project = event.detail as Project;
+      if (project && project.id) {
+        // Check if project already exists
+        setProjects((prev) => {
+          if (prev.some((p) => p.id === project.id)) {
+            return prev;
+          }
+          return [project, ...prev];
+        });
+        setActiveProjectId(project.id);
+        setActiveFileId(project.files[0]?.id || '');
+        setActiveTab('code');
+      }
+    };
+    window.addEventListener('import-shared-project', handleImport as EventListener);
+    return () => window.removeEventListener('import-shared-project', handleImport as EventListener);
+  }, []);
+
   // Sync to IndexedDB & localStorage for unlimited robust capacity
   useEffect(() => {
     if (!hasHydratedStorage) return;
@@ -1064,6 +1085,7 @@ Please investigate carefully with the squad:
         isOpen={isSettingsModalOpen}
         onClose={() => setIsSettingsModalOpen(false)}
         onSaved={(config) => setAiConfig(config)}
+        activeProject={activeProject}
       />
       </div>
     </div>
