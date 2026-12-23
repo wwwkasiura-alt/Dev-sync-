@@ -8,7 +8,7 @@ import { executeCode, runLanguageCapabilityMatrix } from './server/executionEngi
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '20mb' }));
 
@@ -1601,7 +1601,10 @@ app.post('/api/e2b/execute', async (req, res) => {
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: ['.e2b.app', '.agent37.app', '.on.boat.dev'],
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

@@ -1,0 +1,32 @@
+{
+  "systemSetup": [],
+  "templateName": "custom",
+  "projectDependencies": [
+    { "name": "Install Dependencies", "command": "bun install" }
+  ],
+  "codeChecks": [
+    { "name": "Type Check", "command": "bun run lint" }
+  ],
+  "buildSteps": [
+    { "name": "Build Project", "command": "bun run build" }
+  ],
+  "runStep": [
+    { "name": "Run Dev Server", "command": "PORT=3000 bun run dev", "port": 3000 }
+  ],
+  "deploySteps": [
+    { "name": "Build And Start", "command": "bun run build && bun run start" }
+  ],
+  "cleanupFiles": [
+    "node_modules",
+    "dist",
+    "build",
+    "coverage",
+    "server.js",
+    ".DS_Store",
+    "*.log"
+  ],
+  "packageManager": "bun",
+  "envPaths": [
+    { "name": "default", "path": ".env" }
+  ]
+}
