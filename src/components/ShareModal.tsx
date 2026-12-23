@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Smartphone, Copy, Check, ExternalLink, QrCode } from 'lucide-react';
 import { Project } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -19,8 +20,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   if (!isOpen || !project) return null;
 
-  // Derive the public shared URL (ais-pre) which doesn't enforce IAM cookie auth
-  const publicOrigin = window.location.origin.replace('ais-dev-', 'ais-pre-');
+  const publicOrigin = window.location.origin;
   const libraryUrl = `${publicOrigin}/library/${project.id}`;
   const rawUrl = `${publicOrigin}/library/${project.id}/raw`;
   const mobilePrompt = `Hey! Please inspect my code library and repository for "${project.name}" at this public link:
@@ -29,13 +29,13 @@ ${rawUrl}
 Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and updated code fixes!`;
 
   const handleCopyUrl = () => {
-    navigator.clipboard.writeText(libraryUrl);
+    copyToClipboard(libraryUrl);
     setCopiedUrl(true);
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
   const handleCopyPrompt = () => {
-    navigator.clipboard.writeText(mobilePrompt);
+    copyToClipboard(mobilePrompt);
     setCopiedPrompt(true);
     setTimeout(() => setCopiedPrompt(false), 2000);
   };
@@ -46,14 +46,14 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
     project.files.forEach((f) => {
       output += `### FILE: ${f.path}\n\`\`\`${f.language || ''}\n${f.content}\n\`\`\`\n\n`;
     });
-    navigator.clipboard.writeText(output);
+    copyToClipboard(output);
     setCopiedRawCode(true);
     setTimeout(() => setCopiedRawCode(false), 2000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3 sm:p-4 backdrop-blur-md">
+      <div className="my-auto flex max-h-[92dvh] w-full max-w-lg flex-col space-y-5 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:p-6">
         
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -77,7 +77,7 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
             1. Server-Rendered Library URL (Give this to Claude / ChatGPT):
           </label>
           <div className="flex items-center gap-2">
-            <div className="flex-1 p-2.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs text-emerald-300 truncate select-all">
+            <div className="min-w-0 flex-1 truncate rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs text-emerald-300 select-all">
               {libraryUrl}
             </div>
             <button

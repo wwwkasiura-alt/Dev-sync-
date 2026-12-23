@@ -1,7 +1,6 @@
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import { executeCode, runLanguageCapabilityMatrix } from './server/executionEngine.js';
 
@@ -11,36 +10,63 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '20mb' }));
+app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
 // In-memory store for guest submissions, project bridge, and shared library
 const guestSubmissionsStore: Record<string, any[]> = {};
 const sharedProjectsStore: Record<string, any> = {};
 
-// Lazy-initialized Gemini client
-let geminiClient: GoogleGenAI | null = null;
-function getGeminiClient(): GoogleGenAI | null {
-  if (!geminiClient && process.env.GEMINI_API_KEY) {
-    try {
-      geminiClient = new GoogleGenAI({
-        apiKey: process.env.GEMINI_API_KEY,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      });
-    } catch (err) {
-      console.warn('Could not initialize GoogleGenAI client:', err);
-    }
+type AiRequestConfig = {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+};
+
+const DEFAULT_AI_BASE_URL = 'https://api.openai.com/v1';
+const DEFAULT_AI_MODEL = 'gpt-4o-mini';
+
+function normalizeBaseUrl(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '');
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== 'https:') {
+    throw new Error('AI base URL must use HTTPS');
   }
-  return geminiClient;
+  const host = parsed.hostname.toLowerCase();
+  const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1'];
+  const isPrivate =
+    blockedHosts.includes(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal');
+  if (isPrivate) {
+    throw new Error('Private or local AI base URLs are not allowed');
+  }
+  return trimmed;
+}
+
+function getAiConfig(req: express.Request): AiRequestConfig | null {
+  const apiKey = String(req.header('x-ai-api-key') || '').trim();
+  if (!apiKey) return null;
+  const rawBaseUrl = String(req.header('x-ai-base-url') || DEFAULT_AI_BASE_URL).trim() || DEFAULT_AI_BASE_URL;
+  const model = String(req.header('x-ai-model') || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL;
+  return {
+    baseUrl: normalizeBaseUrl(rawBaseUrl),
+    apiKey,
+    model,
+  };
+}
+
+function stripJsonFences(value: string): string {
+  return value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 }
 
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+    aiMode: 'byok',
     time: Date.now(),
   });
 });
@@ -91,6 +117,47 @@ app.get('/api/code/matrix-probe', async (req, res) => {
   }
 });
 
+// BYOK AI connection probe
+app.post('/api/agents/test', async (req, res) => {
+  let aiConfig: AiRequestConfig | null = null;
+  try {
+    aiConfig = getAiConfig(req);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Invalid AI base URL' });
+    return;
+  }
+
+  if (!aiConfig) {
+    res.status(401).json({ error: 'AI API key is required' });
+    return;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${aiConfig.baseUrl}/models`, {
+        headers: { Authorization: `Bearer ${aiConfig.apiKey}` },
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!upstream.ok && upstream.status !== 404) {
+      const body = await upstream.text();
+      res.status(upstream.status === 401 || upstream.status === 403 ? 401 : 502).json({
+        error: `Provider rejected the key (${upstream.status}): ${body.slice(0, 300)}`,
+      });
+      return;
+    }
+    res.json({ ok: true, message: `Connected to ${aiConfig.baseUrl}` });
+  } catch (err: any) {
+    const message = err?.name === 'AbortError' ? 'Connection timed out' : err.message || 'Connection failed';
+    res.status(502).json({ error: message });
+  }
+});
+
 // Multi-Agent Squad Order Endpoint
 app.post('/api/agents/order', async (req, res) => {
   const { order, targetAgent = 'all', projectContext, conversationHistory = [] } = req.body;
@@ -100,23 +167,36 @@ app.post('/api/agents/order', async (req, res) => {
     return;
   }
 
-  const ai = getGeminiClient();
+  let aiConfig: AiRequestConfig | null = null;
+  try {
+    aiConfig = getAiConfig(req);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Invalid AI base URL' });
+    return;
+  }
 
-  if (!ai) {
-    res.status(400).json({
-      error: 'GEMINI_API_KEY is not configured on the server. Please set GEMINI_API_KEY environment variable to use the AI squad.',
+  if (!aiConfig) {
+    res.status(401).json({
+      error: 'AI API key not configured. Open Settings and add your own OpenAI-compatible API key.',
     });
     return;
   }
 
   try {
-    // Intelligent file context: include full content up to 10,000 chars per file
     const filesOverview = projectContext?.files?.map((f: any) => {
-      const truncatedContent = f.content.length > 10000
-        ? f.content.slice(0, 10000) + '\n// ... [remaining content trimmed for context]'
-        : f.content;
+      const content = String(f.content || '');
+      const truncatedContent = content.length > 10000
+        ? content.slice(0, 10000) + '\n// ... [remaining content trimmed for context]'
+        : content;
       return `File: ${f.path}\nContent:\n\`\`\`${f.language || ''}\n${truncatedContent}\n\`\`\``;
     }).join('\n\n') || 'No files';
+
+    const historyText = Array.isArray(conversationHistory)
+      ? conversationHistory
+          .slice(-8)
+          .map((m: any) => `${m.senderName || m.sender || 'User'}: ${String(m.text || '').slice(0, 1500)}`)
+          .join('\n')
+      : '';
 
     const prompt = `You are the lead orchestrator of an elite 4-member AI Engineering Squad in a Universal Multi-Language Coding & Execution Workspace.
 Project Name: ${projectContext?.name || 'Project'}
@@ -124,6 +204,9 @@ Project Type: ${projectContext?.type || 'generic-code'}
 
 CURRENT PROJECT FILES:
 ${filesOverview}
+
+RECENT CONVERSATION:
+${historyText || 'No previous conversation.'}
 
 USER'S DIRECT ORDER:
 "${order}"
@@ -164,23 +247,67 @@ Respond with pure JSON matching this TypeScript structure:
 
 Return between 2 to 4 back-and-forth turns between the agents where they discuss, write the code, and review it. Return pure JSON only.`;
 
-    const geminiPromise = ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.7,
-      },
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${aiConfig.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${aiConfig.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: aiConfig.model,
+          temperature: 0.7,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: prompt },
+            { role: 'user', content: `Execute this direct order now: ${order}` },
+          ],
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
-    // 45 seconds timeout for comprehensive multi-file code generation
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini API timeout')), 45000)
-    );
+    const upstreamText = await upstream.text();
+    let upstreamData: any = null;
+    try {
+      upstreamData = JSON.parse(upstreamText);
+    } catch {
+      upstreamData = null;
+    }
 
-    const response: any = await Promise.race([geminiPromise, timeoutPromise]);
-    const responseText = response.text || '{}';
-    const parsed = JSON.parse(responseText);
+    if (!upstream.ok) {
+      const providerMessage =
+        upstreamData?.error?.message || upstreamData?.message || upstreamText.slice(0, 400) || 'AI provider request failed';
+      res.status(upstream.status === 401 || upstream.status === 403 ? 401 : 502).json({
+        error: `AI provider error (${upstream.status}): ${providerMessage}`,
+      });
+      return;
+    }
+
+    const responseText = String(
+      upstreamData?.choices?.[0]?.message?.content ||
+      upstreamData?.choices?.[0]?.text ||
+      ''
+    ).trim();
+
+    if (!responseText) {
+      res.status(502).json({ error: 'AI provider returned an empty response' });
+      return;
+    }
+
+    let parsed: any;
+    try {
+      parsed = JSON.parse(stripJsonFences(responseText));
+    } catch {
+      res.status(502).json({ error: 'AI provider did not return valid JSON. Try another model.' });
+      return;
+    }
+
     if (parsed.dialogue && Array.isArray(parsed.dialogue)) {
       const normalizedDialogue = parsed.dialogue.map((turn: any) => {
         let patches = turn.suggestedPatches;
@@ -197,20 +324,30 @@ Return between 2 to 4 back-and-forth turns between the agents where they discuss
       return;
     }
 
-    res.status(500).json({ error: 'Invalid response format received from Gemini API' });
+    res.status(502).json({ error: 'Invalid response format received from AI provider' });
   } catch (err: any) {
-    console.error('Gemini API call failed:', err);
-    res.status(500).json({ error: err.message || 'Gemini API call failed' });
+    const message = err?.name === 'AbortError' ? 'AI provider timeout after 45 seconds' : err.message || 'AI request failed';
+    console.error('AI provider call failed:', message);
+    res.status(502).json({ error: message });
   }
 });
 
 // Guest AI / Mobile URL Bridge: Fetch full raw project context for external mobile AIs
 app.get('/api/public/project-context/:projectId', (req, res) => {
   const { projectId } = req.params;
+  const project = sharedProjectsStore[projectId];
+  if (!project) {
+    res.status(404).json({ error: 'Project context not found. Open the project in the studio first.' });
+    return;
+  }
   res.json({
     projectId,
-    message: 'Raw project context for external AI web bridge',
-    instructions: 'You can inspect the code below. To propose edits or advice, submit a POST request to /api/public/submit-patch/:projectId or use the web bridge interface.',
+    name: project.name,
+    type: project.type,
+    description: project.description,
+    files: project.files || [],
+    instructions:
+      'Inspect the files. To propose edits or advice, submit a POST request to /api/public/submit-patch/:projectId or use the web bridge interface.',
   });
 });
 
@@ -821,7 +958,7 @@ app.post('/api/github/push', async (req, res) => {
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: repoName,
-          description: description || 'Generated with CodeSquad AI Studio',
+          description: description || 'Generated with CodeSquad Hub',
           private: Boolean(isPrivate),
           auto_init: true,
         }),
@@ -957,24 +1094,26 @@ app.post('/api/github/push', async (req, res) => {
     const newCommit: any = await commitRes.json();
 
     // 7. Update or create branch reference
-    if (branchExists) {
-      await fetch(`https://api.github.com/repos/${owner}/${repoName}/git/refs/heads/${targetBranch}`, {
-        method: 'PATCH',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sha: newCommit.sha,
-          force: true,
-        }),
+    const updateRefRes = branchExists
+      ? await fetch(`https://api.github.com/repos/${owner}/${repoName}/git/refs/heads/${targetBranch}`, {
+          method: 'PATCH',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sha: newCommit.sha, force: false }),
+        })
+      : await fetch(`https://api.github.com/repos/${owner}/${repoName}/git/refs`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: `refs/heads/${targetBranch}`, sha: newCommit.sha }),
+        });
+
+    if (!updateRefRes.ok) {
+      const refErr: any = await updateRefRes.json().catch(() => ({}));
+      res.status(updateRefRes.status).json({
+        error:
+          refErr.message ||
+          `Commit was created but branch "${targetBranch}" could not be updated. It may be protected.`,
       });
-    } else {
-      await fetch(`https://api.github.com/repos/${owner}/${repoName}/git/refs`, {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ref: `refs/heads/${targetBranch}`,
-          sha: newCommit.sha,
-        }),
-      });
+      return;
     }
 
     res.json({
@@ -1025,10 +1164,12 @@ app.post('/api/bridge/submit', (req, res) => {
 
   const submission = {
     id: 'sub-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+    projectId,
     author: (author || 'External AI / Contributor').trim(),
     comment: (comment || 'Source code contribution').trim(),
     filePath,
     newContent,
+    timestamp: Date.now(),
     submittedAt: Date.now(),
     status: 'pending' as const,
   };
@@ -1037,6 +1178,11 @@ app.post('/api/bridge/submit', (req, res) => {
     guestSubmissionsStore[projectId] = [];
   }
   guestSubmissionsStore[projectId].push(submission);
+
+  if (req.is('application/x-www-form-urlencoded')) {
+    res.redirect(303, `/library/${encodeURIComponent(projectId)}?submitted=1`);
+    return;
+  }
 
   res.json({ success: true, submission });
 });
@@ -1047,10 +1193,17 @@ app.get('/api/bridge/submissions/:projectId', (req, res) => {
   res.json({ submissions: list });
 });
 
+app.delete('/api/bridge/submissions/:projectId/:submissionId', (req, res) => {
+  const { projectId, submissionId } = req.params;
+  const list = guestSubmissionsStore[projectId] || [];
+  guestSubmissionsStore[projectId] = list.filter((item: any) => item.id !== submissionId);
+  res.json({ success: true });
+});
+
 // Plain Text / Markdown Raw Library endpoint for Claude, ChatGPT, and AI web crawlers
 app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw'], (req, res) => {
   const id = req.params.id || 'latest';
-  const project = sharedProjectsStore[id] || sharedProjectsStore['latest'];
+  const project = sharedProjectsStore[id] || (id === 'latest' ? sharedProjectsStore['latest'] : undefined);
 
   if (!project) {
     res.type('text/plain').send(`# CodeSquad Hub - Shared Repository Library
@@ -1085,7 +1238,7 @@ Please open the studio at ${req.protocol}://${req.get('host')} to select or crea
 // Server-Rendered HTML Library View (Never shows white screen even without JavaScript)
 app.get(['/library', '/library/:id'], (req, res) => {
   const id = req.params.id || 'latest';
-  const project = sharedProjectsStore[id] || sharedProjectsStore['latest'];
+  const project = sharedProjectsStore[id] || (id === 'latest' ? sharedProjectsStore['latest'] : undefined);
 
   if (!project) {
     res.type('html').send(`<!DOCTYPE html>
@@ -1105,8 +1258,8 @@ app.get(['/library', '/library/:id'], (req, res) => {
 <body>
   <div class="card">
     <h1>CodeSquad Repository Library</h1>
-    <p>No project repository is loaded yet in the active session. Please open the main AI Studio workspace to initialize or select a project.</p>
-    <a href="/">Open AI Studio Workspace</a>
+    <p>No project repository is loaded yet in the active session. Please open the main workspace to initialize or select a project.</p>
+    <a href="/">Open CodeSquad Workspace</a>
   </div>
 </body>
 </html>`);
@@ -1237,17 +1390,17 @@ const activeE2BSandboxes: Record<string, any> = {};
 // E2B Sandbox Endpoints
 app.get('/api/e2b/status', (req, res) => {
   res.json({
-    hasApiKey: Boolean(process.env.E2B_API_KEY),
+    hasApiKey: Boolean(String(req.header('x-e2b-api-key') || '').trim()),
     activeCount: Object.keys(activeE2BSandboxes).length,
   });
 });
 
 app.post('/api/e2b/spawn', async (req, res) => {
   try {
-    const apiKey = process.env.E2B_API_KEY;
+    const apiKey = String(req.header('x-e2b-api-key') || '').trim();
     if (!apiKey) {
-      res.status(400).json({
-        error: 'E2B_API_KEY is not configured in your AI Studio environment settings.',
+      res.status(401).json({
+        error: 'E2B API key not configured. Open Settings and add your own E2B key.',
         hasApiKey: false,
       });
       return;
@@ -1595,6 +1748,10 @@ app.post('/api/e2b/execute', async (req, res) => {
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Execution error' });
   }
+});
+
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: `Unknown API route: ${req.method} ${req.originalUrl}` });
 });
 
 // Start the server with Vite middleware or static serving

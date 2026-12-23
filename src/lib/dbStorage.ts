@@ -5,12 +5,16 @@ const DB_NAME = 'CodeSquadHubDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'app_keyval';
 
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === 'undefined' || !window.indexedDB) {
-      return reject(new Error('IndexedDB not supported'));
-    }
+let dbPromise: Promise<IDBDatabase> | null = null;
 
+function openDB(): Promise<IDBDatabase> {
+  if (typeof window === 'undefined' || !window.indexedDB) {
+    return Promise.reject(new Error('IndexedDB not supported'));
+  }
+
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = (event: any) => {
@@ -21,13 +25,21 @@ function openDB(): Promise<IDBDatabase> {
     };
 
     request.onsuccess = (event: any) => {
-      resolve(event.target.result);
+      const db = event.target.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
     };
 
     request.onerror = (event: any) => {
+      dbPromise = null;
       reject(event.target.error);
     };
   });
+
+  return dbPromise;
 }
 
 export async function getDbItem<T>(key: string, fallback: T): Promise<T> {

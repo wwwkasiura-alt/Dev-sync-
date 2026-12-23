@@ -19,11 +19,19 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
 
   if (!isOpen) return null;
 
+  const handleClose = () => {
+    setName('');
+    setDescription('');
+    setType('android-apk');
+    onClose();
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
     const projectId = name.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Date.now().toString().slice(-4);
+    const packageSlug = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'app';
 
     let initialFiles = [];
     if (type === 'android-apk') {
@@ -31,10 +39,10 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
         {
           id: 'file-main-' + Date.now(),
           name: 'MainActivity.kt',
-          path: 'app/src/main/java/com/app/' + name.toLowerCase().replace(/[^a-z0-9]/g, '') + '/MainActivity.kt',
+          path: 'app/src/main/java/com/app/' + packageSlug + '/MainActivity.kt',
           language: 'kotlin',
           lastModified: Date.now(),
-          content: `package com.app.${name.toLowerCase().replace(/[^a-z0-9]/g, '')}
+          content: `package com.app.${packageSlug}
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -63,7 +71,7 @@ class MainActivity : ComponentActivity() {
           lastModified: Date.now(),
           content: `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.app.${name.toLowerCase().replace(/[^a-z0-9]/g, '')}">
+    package="com.app.${packageSlug}">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="${name}"
@@ -110,8 +118,8 @@ class MainActivity : ComponentActivity() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3 sm:p-4 backdrop-blur-md">
+      <div className="my-auto max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:p-6">
         
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -119,7 +127,7 @@ class MainActivity : ComponentActivity() {
             <h3 className="text-sm font-bold text-slate-100">Create New Project</h3>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200"
           >
             <X className="w-4 h-4" />
@@ -196,7 +204,7 @@ class MainActivity : ComponentActivity() {
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
             >
               Cancel

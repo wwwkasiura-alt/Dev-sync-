@@ -22,6 +22,8 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { Project, GuestSubmission } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
+import { getE2BKey } from '../lib/aiClient';
 
 interface MobileAIBridgeProps {
   project: Project;
@@ -35,6 +37,7 @@ interface MobileAIBridgeProps {
   onMergeSubmission: (sub: GuestSubmission) => void;
   onDismissSubmission: (subId: string) => void;
   onUpdateProject?: (updatedProject: Project) => void;
+  onOpenSettings?: () => void;
 }
 
 export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
@@ -44,6 +47,7 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
   onMergeSubmission,
   onDismissSubmission,
   onUpdateProject,
+  onOpenSettings,
 }) => {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -78,11 +82,23 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
 
   // Check E2B server status on mount
   useEffect(() => {
-    fetch('/api/e2b/status')
+    const e2bKey = getE2BKey();
+    if (!e2bKey) {
+      setHasE2BKey(false);
+      return;
+    }
+    fetch('/api/e2b/status', { headers: { 'X-E2B-Api-Key': e2bKey } })
       .then((res) => res.json())
       .then((data) => setHasE2BKey(Boolean(data.hasApiKey)))
       .catch(() => setHasE2BKey(false));
   }, []);
+
+  // Reset selected file when the active project changes
+  useEffect(() => {
+    setSelectedFilePath(project.files?.[0]?.path || '');
+    setEditedCode('');
+    setSubmittedStatus(false);
+  }, [project.id]);
 
   // Sync selected file content into editor when changed
   useEffect(() => {
@@ -98,7 +114,10 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
     try {
       const res = await fetch('/api/e2b/spawn', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-E2B-Api-Key': getE2BKey(),
+        },
         body: JSON.stringify({ project }),
       });
       const data = await res.json();
@@ -130,12 +149,31 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
       }
 
       if (data.files && data.files.length > 0 && onUpdateProject) {
+        const mergedFiles = [...project.files];
+        (data.files as typeof project.files).forEach((incoming) => {
+          const idx = mergedFiles.findIndex((f) => f.path === incoming.path);
+          if (idx >= 0) {
+            mergedFiles[idx] = {
+              ...mergedFiles[idx],
+              content: incoming.content,
+              language: incoming.language || mergedFiles[idx].language,
+              lastModified: Date.now(),
+            };
+          } else {
+            mergedFiles.push({
+              ...incoming,
+              id: incoming.id || `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              lastModified: Date.now(),
+            });
+          }
+        });
+
         onUpdateProject({
           ...project,
-          files: data.files,
+          files: mergedFiles,
           updatedAt: Date.now(),
         });
-        setPullSuccessMsg(`Successfully synced ${data.filesCount} updated files from E2B into your studio workspace!`);
+        setPullSuccessMsg(`Merged ${data.filesCount ?? data.files.length} updated files from E2B into your workspace (local-only files kept).`);
       }
     } catch (err: any) {
       setE2bError(err.message || 'Error pulling changes from E2B Sandbox');
@@ -146,7 +184,7 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
 
   const handleCopyE2BUrl = () => {
     if (!e2bResult?.publicUrl) return;
-    navigator.clipboard.writeText(e2bResult.publicUrl);
+    copyToClipboard(e2bResult.publicUrl);
     setCopiedE2BUrl(true);
     setTimeout(() => setCopiedE2BUrl(false), 2000);
   };
@@ -162,13 +200,12 @@ curl -X PUT "${url}/src/index.ts" \\
   -H "Content-Type: text/plain" \\
   --data-raw 'console.log("Updated from Claude!");'
 `;
-    navigator.clipboard.writeText(guide);
+    copyToClipboard(guide);
     setCopiedCurlGuide(true);
     setTimeout(() => setCopiedCurlGuide(false), 2000);
   };
 
-  // Derive public origin (ais-pre) so external bots don't hit developer IAM cookie check
-  const publicOrigin = window.location.origin.replace('ais-dev-', 'ais-pre-');
+  const publicOrigin = window.location.origin;
   const libraryUrl = `${publicOrigin}/library/${project.id}`;
   const rawUrl = `${publicOrigin}/library/${project.id}/raw`;
 
@@ -179,13 +216,13 @@ ${rawUrl}
 Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit code edits or advice directly on that page!`;
 
   const handleCopyUrl = () => {
-    navigator.clipboard.writeText(libraryUrl);
+    copyToClipboard(libraryUrl);
     setCopiedUrl(true);
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
   const handleCopyPrompt = () => {
-    navigator.clipboard.writeText(mobileAIPrompt);
+    copyToClipboard(mobileAIPrompt);
     setCopiedPrompt(true);
     setTimeout(() => setCopiedPrompt(false), 2000);
   };
@@ -196,7 +233,7 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
     project.files.forEach((f) => {
       output += `### FILE: ${f.path}\n\`\`\`${f.language || ''}\n${f.content}\n\`\`\`\n\n`;
     });
-    navigator.clipboard.writeText(output);
+    copyToClipboard(output);
     setCopiedAllCode(true);
     setTimeout(() => setCopiedAllCode(false), 2000);
   };
@@ -358,7 +395,11 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
                 {e2bError}
                 {!hasE2BKey && (
                   <p className="mt-1 text-[11px] text-red-300">
-                    Aapke workspace Settings / Secrets panel mein <code>E2B_API_KEY</code> set hona chahiye.
+                    Open{' '}
+                    <button type="button" onClick={onOpenSettings} className="underline">
+                      BYOK Settings
+                    </button>{' '}
+                    and add your own E2B API key.
                   </p>
                 )}
               </div>

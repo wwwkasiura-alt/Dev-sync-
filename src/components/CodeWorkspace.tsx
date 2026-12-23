@@ -19,6 +19,7 @@ import {
   Terminal
 } from 'lucide-react';
 import { Project, ProjectFile } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
 import { ExecutionConsole } from './ExecutionConsole';
 
 interface CodeWorkspaceProps {
@@ -68,17 +69,16 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const [isConsoleOpen, setIsConsoleOpen] = useState(true);
   const [showMobileFiles, setShowMobileFiles] = useState(false);
 
-  // Update editor buffer when active file changes
+  // Update editor buffer when the file or its persisted content changes
   React.useEffect(() => {
-    if (activeFile) {
+    if (activeFile && !isEditing) {
       setEditedCode(activeFile.content);
-      setIsEditing(false);
     }
-  }, [activeFile?.id]);
+  }, [activeFile?.id, activeFile?.content, isEditing]);
 
   const handleCopyCode = () => {
     if (activeFile) {
-      navigator.clipboard.writeText(isEditing ? editedCode : activeFile.content);
+      copyToClipboard(isEditing ? editedCode : activeFile.content);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -120,13 +120,13 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   };
 
   const lineCount = (activeFile ? (isEditing ? editedCode : activeFile.content) : '').split('\n').length;
-  const isPendingOnThisFile = pendingPatch && activeFile && pendingPatch.filePath.endsWith(activeFile.name);
+  const isPendingOnThisFile = pendingPatch && activeFile && pendingPatch.filePath === activeFile.path;
 
   return (
-    <div className="flex flex-col h-full min-h-0 w-full max-w-full bg-slate-950 text-slate-200 overflow-hidden relative">
+    <div className="relative flex h-full min-h-0 w-full max-w-full flex-col overflow-hidden bg-transparent text-slate-200 sm:flex-row">
       
       {/* Left File Tree Sidebar - drawer on mobile, static sidebar on desktop */}
-      <aside className={`w-64 sm:w-80 border-r border-slate-800 bg-slate-900/95 flex flex-col shrink-0 absolute sm:relative inset-y-0 left-0 z-30 transition-transform duration-200 shadow-2xl sm:shadow-none ${
+      <aside className={`absolute inset-y-0 left-0 z-30 flex w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-950/95 shadow-2xl transition-transform duration-200 sm:relative sm:w-64 sm:shadow-none lg:w-80 ${
         showMobileFiles ? 'translate-x-0' : '-translate-x-full sm:translate-x-0'
       }`}>
         
@@ -201,7 +201,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                       }
                     }}
                     title="Delete file"
-                    className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-rose-400 transition-opacity"
+                    className="p-0.5 text-slate-500 opacity-100 transition-opacity hover:text-rose-400 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -227,7 +227,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
       )}
 
       {/* Main Code View Area */}
-      <main className="flex-1 flex flex-col min-w-0 bg-slate-950 overflow-hidden">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
         {activeFile ? (
           <>
             {/* Code Header Bar - Ultra Compact Mobile */}
@@ -290,7 +290,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                       className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-[10px] sm:text-[11px] font-medium transition-colors touch-manipulation"
                     >
                       <Check className="w-3 h-3" />
-                      <span>{project.githubSync?.autoCommit ? 'Save' : 'Save'}</span>
+                      <span>Save</span>
                     </button>
                     <button
                       id="discard-code-btn"

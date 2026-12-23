@@ -20,6 +20,7 @@ import {
   Sliders
 } from 'lucide-react';
 import { ExecutionResult } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
 
 interface ExecutionConsoleProps {
   currentCode: string;
@@ -113,10 +114,22 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
     }
   };
 
+  // Ctrl/Cmd + Enter runs the current code
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        handleRunCode();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [currentCode, selectedLanguage, stdinInput, currentFilePath, isRunning]);
+
   const copyOutput = () => {
     const textToCopy = lastResult?.stdout || lastResult?.stderr || '';
     if (!textToCopy) return;
-    navigator.clipboard.writeText(textToCopy);
+    copyToClipboard(textToCopy);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -166,8 +179,8 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
         !isOpen
           ? 'h-10'
           : isExpanded
-          ? 'h-[65vh]'
-          : 'h-64 sm:h-72'
+          ? 'h-[65dvh]'
+          : 'h-56 sm:h-72'
       }`}
     >
       {/* Top Header Bar */}
@@ -228,16 +241,16 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
         </div>
 
         {/* Right: Language Selector, Run Button, and Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
           {isOpen && (
             <>
               {/* Language Selector Dropdown */}
-              <div className="flex items-center gap-1">
-                <span className="text-xs">{getLanguageIcon(selectedLanguage)}</span>
+              <div className="flex min-w-0 items-center gap-1">
+                <span className="hidden text-xs sm:inline">{getLanguageIcon(selectedLanguage)}</span>
                 <select
                   value={selectedLanguage}
                   onChange={(e) => setSelectedLanguage(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
+                  className="max-w-[92px] rounded border border-slate-800 bg-slate-950 px-1 py-0.5 font-mono text-[10px] text-slate-200 focus:border-indigo-500 focus:outline-none sm:max-w-none sm:px-2 sm:text-xs"
                 >
                   <option value="python">Python (python3)</option>
                   <option value="typescript">TypeScript (tsx)</option>
@@ -273,7 +286,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
             type="button"
             onClick={handleRunCode}
             disabled={isRunning || !currentCode.trim()}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold transition-all shadow-md ${
+            className={`flex items-center gap-1.5 rounded px-2 py-1 text-[11px] font-bold shadow-md transition-all sm:px-3 sm:text-xs ${
               isRunning
                 ? 'bg-indigo-600/60 text-white cursor-wait'
                 : 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95'
@@ -287,7 +300,8 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
             ) : (
               <>
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Run {isOpen ? '' : 'Code'}</span>
+                <span className="hidden xs:inline">Run {isOpen ? '' : 'Code'}</span>
+                <span className="xs:hidden">Run</span>
               </>
             )}
           </button>

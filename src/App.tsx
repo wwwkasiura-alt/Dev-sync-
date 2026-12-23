@@ -10,10 +10,13 @@ import { ShareModal } from './components/ShareModal';
 import { GitHubSyncCenter } from './components/GitHubSyncCenter';
 import { EmptyWorkspace } from './components/EmptyWorkspace';
 import { LanguageMatrixModal } from './components/LanguageMatrixModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ImmersiveBackground } from './components/ImmersiveBackground';
 import { INITIAL_PROJECTS, AGENTS } from './data/initialProjects';
 import { Project, ProjectFile, AgentChatMessage, GuestSubmission, AgentRole, GitHubUser, CodePatch } from './types';
 import { exportProjectAsZip } from './utils/zipExport';
 import { getDbItem, setDbItem } from './lib/dbStorage';
+import { AiConfig, getAiConfig, requestAgentOrder } from './lib/aiClient';
 
 const STORAGE_KEY_PROJECTS = 'codesquad_projects_v1';
 const STORAGE_KEY_CHATS = 'codesquad_agent_chats_v1';
@@ -69,6 +72,9 @@ export default function App() {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isGitHubModalOpen, setIsGitHubModalOpen] = useState(false);
   const [isMatrixModalOpen, setIsMatrixModalOpen] = useState(false);
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [aiConfig, setAiConfig] = useState<AiConfig>(() => getAiConfig());
+  const [hasHydratedStorage, setHasHydratedStorage] = useState(false);
 
   // GitHub user profile state
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(() => {
@@ -352,7 +358,7 @@ dependencies {
           lastModified: Date.now(),
           content: `# Android App Starter
 
-Clean starter repository created in CodeSquad AI Studio.
+Clean starter repository created in CodeSquad Hub.
 
 ### Quick Build Instructions:
 1. Export via **Download ZIP** from the top bar.
@@ -381,8 +387,60 @@ Clean starter repository created in CodeSquad AI Studio.
     source: string;
   } | null>(null);
 
+  // Hydrate the canonical IndexedDB store once before any writes happen
+  useEffect(() => {
+    let cancelled = false;
+    const hydrate = async () => {
+      try {
+        const [storedProjects, storedChats, storedSubmissions, storedGithubUser] = await Promise.all([
+          getDbItem<Project[]>(STORAGE_KEY_PROJECTS, []),
+          getDbItem<Record<string, AgentChatMessage[]>>(STORAGE_KEY_CHATS, {}),
+          getDbItem<Record<string, GuestSubmission[]>>(STORAGE_KEY_SUBMISSIONS, {}),
+          getDbItem<GitHubUser | null>(STORAGE_KEY_GITHUB_USER, null),
+        ]);
+        if (cancelled) return;
+
+        if (Array.isArray(storedProjects) && storedProjects.length > 0) {
+          const safeProjects = storedProjects.map((project) =>
+            project.id === 'compose-studio-pro' && project.githubSync?.autoCommit
+              ? { ...project, githubSync: { ...project.githubSync, autoCommit: false } }
+              : project
+          );
+          setProjects(safeProjects);
+          const stillExists = safeProjects.some((project) => project.id === activeProjectId);
+          if (!stillExists) {
+            setActiveProjectId(storedProjects[0].id);
+            setActiveFileId(storedProjects[0].files?.[0]?.id || '');
+          }
+        }
+        if (storedChats && Object.keys(storedChats).length > 0) {
+          setChats(storedChats);
+        }
+        if (storedSubmissions && Object.keys(storedSubmissions).length > 0) {
+          setSubmissions(storedSubmissions);
+        }
+        if (storedGithubUser) {
+          setGithubUser(storedGithubUser);
+        }
+      } catch (err) {
+        console.warn('Storage hydration failed', err);
+      } finally {
+        if (!cancelled) setHasHydratedStorage(true);
+      }
+    };
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync to IndexedDB & localStorage for unlimited robust capacity
   useEffect(() => {
+    if (!hasHydratedStorage) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(projects));
+    } catch {}
     setDbItem(STORAGE_KEY_PROJECTS, projects).catch((err) => {
       console.warn('Error saving projects to IndexedDB', err);
     });
@@ -395,7 +453,7 @@ Clean starter repository created in CodeSquad AI Studio.
         body: JSON.stringify({ project: activeProject }),
       }).catch(() => {});
     }
-  }, [projects, activeProject]);
+  }, [projects, activeProject, hasHydratedStorage]);
 
   // Periodic check for guest submissions sent via /library web form
   useEffect(() => {
@@ -409,12 +467,32 @@ Clean starter repository created in CodeSquad AI Studio.
           if (data.submissions && data.submissions.length > 0) {
             setSubmissions((prev) => {
               const current = prev[activeProject.id] || [];
-              const existingIds = new Set(current.map((s) => s.id));
-              const newSubs = data.submissions.filter((s: any) => !existingIds.has(s.id));
-              if (newSubs.length === 0) return prev;
+              const serverSubs = data.submissions.map((s: any) => ({
+                ...s,
+                timestamp: s.timestamp || s.submittedAt || Date.now(),
+              }));
+              const serverIds = new Set(serverSubs.map((s: any) => s.id));
+              const localOnly = current.filter((item) => {
+                if (serverIds.has(item.id)) return false;
+                if (!item.id.startsWith('local-')) return true;
+                const hasServerMatch = serverSubs.some(
+                  (server: any) =>
+                    server.filePath === item.filePath &&
+                    server.newContent === item.newContent &&
+                    server.comment === item.comment
+                );
+                return !hasServerMatch;
+              });
+              const existingServerIds = new Set(serverSubs.map((s: any) => s.id));
+              const missingServerSubs = serverSubs.filter(
+                (server: any) => !current.some((item) => item.id === server.id)
+              );
+              if (localOnly.length === current.length && missingServerSubs.length === 0) {
+                return prev;
+              }
               return {
                 ...prev,
-                [activeProject.id]: [...current, ...newSubs],
+                [activeProject.id]: [...localOnly, ...missingServerSubs],
               };
             });
           }
@@ -430,22 +508,31 @@ Clean starter repository created in CodeSquad AI Studio.
   }, [activeProject?.id]);
 
   useEffect(() => {
+    if (!hasHydratedStorage) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_CHATS, JSON.stringify(chats));
+    } catch {}
     setDbItem(STORAGE_KEY_CHATS, chats).catch((err) => {
       console.warn('Error saving chats to IndexedDB', err);
     });
-  }, [chats]);
+  }, [chats, hasHydratedStorage]);
 
   useEffect(() => {
+    if (!hasHydratedStorage) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_SUBMISSIONS, JSON.stringify(submissions));
+    } catch {}
     setDbItem(STORAGE_KEY_SUBMISSIONS, submissions).catch((err) => {
       console.warn('Error saving submissions to IndexedDB', err);
     });
-  }, [submissions]);
+  }, [submissions, hasHydratedStorage]);
 
   useEffect(() => {
+    if (!hasHydratedStorage) return;
     if (githubUser) {
       setDbItem(STORAGE_KEY_GITHUB_USER, githubUser).catch(() => {});
     }
-  }, [githubUser]);
+  }, [githubUser, hasHydratedStorage]);
 
   // Project selection
   const handleSelectProject = (project: Project) => {
@@ -490,6 +577,16 @@ Clean starter repository created in CodeSquad AI Studio.
   // Create new file
   const handleCreateFile = (newFile: ProjectFile) => {
     if (!activeProject) return;
+
+    // Prevent duplicate paths: select the existing file instead of creating a twin
+    const existing = activeProject.files.find(
+      (f) => f.path.trim().toLowerCase() === newFile.path.trim().toLowerCase()
+    );
+    if (existing) {
+      setActiveFileId(existing.id);
+      return;
+    }
+
     const updatedProject: Project = {
       ...activeProject,
       updatedAt: Date.now(),
@@ -576,29 +673,14 @@ Clean starter repository created in CodeSquad AI Studio.
     setIsAgentLoading(true);
 
     try {
-      const response = await fetch('/api/agents/order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          order: orderText,
-          targetAgent,
-          projectContext: {
-            name: activeProject.name,
-            type: activeProject.type,
-            files: activeProject.files.map((f) => ({
-              path: f.path,
-              content: f.content,
-              language: f.language,
-            })),
-          },
-          conversationHistory: updatedMessages.slice(-6),
-        }),
+      const data = await requestAgentOrder({
+        order: orderText,
+        targetAgent,
+        project: activeProject,
+        conversationHistory: updatedMessages.slice(-8),
       });
-
-      const data = await response.json();
       const dialogue = data?.dialogue || [];
 
-      // Add each agent turn
       const newTurns: AgentChatMessage[] = dialogue.map((turn: any, index: number) => ({
         id: 'agent-msg-' + Date.now() + '-' + index,
         sender: turn.agent,
@@ -606,6 +688,7 @@ Clean starter repository created in CodeSquad AI Studio.
         senderName: turn.name,
         text: turn.text,
         suggestedPatch: turn.suggestedPatch,
+        suggestedPatches: turn.suggestedPatches,
         timestamp: Date.now() + index * 400,
       }));
 
@@ -614,16 +697,31 @@ Clean starter repository created in CodeSquad AI Studio.
         [activeProject.id]: [...(prev[activeProject.id] || []), ...newTurns],
       }));
 
-      // Check if any agent provided a patch
-      const patchTurn = newTurns.find((t) => t.suggestedPatch);
-      if (patchTurn && patchTurn.suggestedPatch) {
+      const patchTurn = newTurns.find((t) => t.suggestedPatch || (t.suggestedPatches && t.suggestedPatches.length > 0));
+      const firstPatch = patchTurn?.suggestedPatch || patchTurn?.suggestedPatches?.[0];
+      if (patchTurn && firstPatch) {
         setPendingPatch({
-          ...patchTurn.suggestedPatch,
+          ...firstPatch,
           source: patchTurn.senderName,
         });
       }
-    } catch (err) {
-      console.error('Error communicating with AI squad:', err);
+    } catch (err: any) {
+      const message = err?.message || 'Could not reach the AI provider';
+      console.error('Error communicating with AI squad:', message);
+      const errorMsg: AgentChatMessage = {
+        id: 'ai-error-' + Date.now(),
+        sender: 'guest-ai',
+        senderName: 'AI Settings',
+        text: `${message}\n\nOpen Settings (gear icon) and add your own OpenAI-compatible API key. Keys are stored only in this browser.`,
+        timestamp: Date.now(),
+      };
+      setChats((prev) => ({
+        ...prev,
+        [activeProject.id]: [...(prev[activeProject.id] || []), errorMsg],
+      }));
+      if (!aiConfig.apiKey) {
+        setIsSettingsModalOpen(true);
+      }
     } finally {
       setIsAgentLoading(false);
     }
@@ -632,6 +730,34 @@ Clean starter repository created in CodeSquad AI Studio.
   // Apply single code patch from agent squad directly to project
   const handleApplyPatch = (patch: CodePatch) => {
     handleApplyMultiplePatches([patch]);
+  };
+
+  const languageFromFileName = (fileName: string): string => {
+    const ext = fileName.split('.').pop()?.toLowerCase() || '';
+    const map: Record<string, string> = {
+      kt: 'kotlin',
+      kts: 'groovy',
+      java: 'java',
+      xml: 'xml',
+      py: 'python',
+      ts: 'typescript',
+      tsx: 'typescript',
+      js: 'javascript',
+      jsx: 'javascript',
+      sql: 'sql',
+      sh: 'bash',
+      bash: 'bash',
+      c: 'c',
+      cpp: 'cpp',
+      h: 'c',
+      rs: 'rust',
+      go: 'go',
+      html: 'html',
+      css: 'css',
+      json: 'json',
+      md: 'markdown',
+    };
+    return map[ext] || 'text';
   };
 
   // Apply multiple atomic code patches from agent squad to project
@@ -661,7 +787,7 @@ Clean starter repository created in CodeSquad AI Studio.
               name: fileName,
               path: patch.filePath,
               content: patch.newContent,
-              language: fileName.endsWith('.kt') ? 'kotlin' : fileName.endsWith('.xml') ? 'xml' : 'text',
+              language: languageFromFileName(fileName),
               lastModified: Date.now(),
             });
           }
@@ -681,12 +807,15 @@ Clean starter repository created in CodeSquad AI Studio.
       return {
         ...prev,
         [activeProject.id]: projChats.map((m) => {
-          const hasMatchingPatch = (m.suggestedPatches && m.suggestedPatches.some((p) => patchFilePaths.has(p.filePath))) ||
-                                   (m.suggestedPatch && patchFilePaths.has(m.suggestedPatch.filePath));
-          if (hasMatchingPatch) {
-            return { ...m, appliedStatus: 'applied' };
-          }
-          return m;
+          const messagePatches =
+            m.suggestedPatches && m.suggestedPatches.length > 0
+              ? m.suggestedPatches
+              : m.suggestedPatch
+              ? [m.suggestedPatch]
+              : [];
+          const fullyApplied =
+            messagePatches.length > 0 && messagePatches.every((patch) => patchFilePaths.has(patch.filePath));
+          return fullyApplied ? { ...m, appliedStatus: 'applied' } : m;
         }),
       };
     });
@@ -711,16 +840,18 @@ Please investigate carefully with the squad:
   };
 
   // Submit patch from Mobile AI Web Bridge
-  const handleSubmitGuestPatch = (patchData: {
+  const handleSubmitGuestPatch = async (patchData: {
     author: string;
     comment: string;
     filePath: string;
     newContent: string;
   }) => {
     if (!activeProject) return;
+    const projectId = activeProject.id;
+    const tempId = 'local-' + Date.now();
     const newSub: GuestSubmission = {
-      id: 'sub-' + Date.now(),
-      projectId: activeProject.id,
+      id: tempId,
+      projectId,
       author: patchData.author,
       comment: patchData.comment,
       filePath: patchData.filePath,
@@ -731,15 +862,29 @@ Please investigate carefully with the squad:
 
     setSubmissions((prev) => ({
       ...prev,
-      [activeProject.id]: [newSub, ...(prev[activeProject.id] || [])],
+      [projectId]: [newSub, ...(prev[projectId] || [])],
     }));
 
-    // Post to backend server store as well
-    fetch(`/api/public/submit-patch/${activeProject.id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patchData),
-    }).catch((e) => console.warn('Could not post to server store', e));
+    try {
+      const response = await fetch(`/api/public/submit-patch/${projectId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patchData),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data?.submission) {
+        const serverSub: GuestSubmission = {
+          ...data.submission,
+          timestamp: data.submission.timestamp || Date.now(),
+        };
+        setSubmissions((prev) => ({
+          ...prev,
+          [projectId]: (prev[projectId] || []).map((item) => (item.id === tempId ? serverSub : item)),
+        }));
+      }
+    } catch (e) {
+      console.warn('Could not post to server store', e);
+    }
 
     // Also notify the Agent Squad in the chat
     const alertMsg: AgentChatMessage = {
@@ -776,6 +921,9 @@ Please investigate carefully with the squad:
       ...prev,
       [activeProject.id]: (prev[activeProject.id] || []).filter((s) => s.id !== sub.id),
     }));
+    fetch(`/api/bridge/submissions/${encodeURIComponent(activeProject.id)}/${encodeURIComponent(sub.id)}`, {
+      method: 'DELETE',
+    }).catch(() => {});
   };
 
   const handleDismissSubmission = (subId: string) => {
@@ -784,15 +932,19 @@ Please investigate carefully with the squad:
       ...prev,
       [activeProject.id]: (prev[activeProject.id] || []).filter((s) => s.id !== subId),
     }));
+    fetch(`/api/bridge/submissions/${encodeURIComponent(activeProject.id)}/${encodeURIComponent(subId)}`, {
+      method: 'DELETE',
+    }).catch(() => {});
   };
 
   const projectSubmissions = activeProject ? submissions[activeProject.id] || [] : [];
   const projectMessages = activeProject ? chats[activeProject.id] || [] : [];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500/30 selection:text-white overflow-x-hidden">
-      
-      {/* Top Header control bar */}
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-slate-950 font-sans text-slate-100 selection:bg-indigo-500/30 selection:text-white">
+      <ImmersiveBackground />
+
+      <div className="relative z-10 flex h-full min-h-0 flex-col">
       <Header
         projects={projects}
         activeProject={activeProject}
@@ -805,12 +957,14 @@ Please investigate carefully with the squad:
         onOpenShareModal={() => setIsShareModalOpen(true)}
         onOpenGitHubModal={() => setIsGitHubModalOpen(true)}
         onOpenMatrixModal={() => setIsMatrixModalOpen(true)}
+        onOpenSettings={() => setIsSettingsModalOpen(true)}
+        aiConfigured={Boolean(aiConfig.apiKey)}
         pendingSubmissionsCount={projectSubmissions.length}
         githubUser={githubUser}
       />
 
       {/* Main Viewport */}
-      <main className="flex-1 flex flex-col min-h-0 bg-slate-950 relative">
+      <main className="relative flex min-h-0 flex-1 flex-col bg-transparent">
         {!activeProject ? (
           <EmptyWorkspace
             onOpenNewProject={() => setIsNewProjectModalOpen(true)}
@@ -846,6 +1000,8 @@ Please investigate carefully with the squad:
                 onApplyPatch={handleApplyPatch}
                 onApplyMultiplePatches={handleApplyMultiplePatches}
                 onOpenMatrixModal={() => setIsMatrixModalOpen(true)}
+                aiConfigured={Boolean(aiConfig.apiKey)}
+                onOpenSettings={() => setIsSettingsModalOpen(true)}
               />
             )}
 
@@ -857,6 +1013,7 @@ Please investigate carefully with the squad:
                 onMergeSubmission={handleMergeSubmission}
                 onDismissSubmission={handleDismissSubmission}
                 onUpdateProject={handleUpdateProject}
+                onOpenSettings={() => setIsSettingsModalOpen(true)}
               />
             )}
 
@@ -906,6 +1063,12 @@ Please investigate carefully with the squad:
         onCreateFileFromTemplate={(file) => handleCreateFile(file)}
       />
 
+      <SettingsModal
+        isOpen={isSettingsModalOpen}
+        onClose={() => setIsSettingsModalOpen(false)}
+        onSaved={(config) => setAiConfig(config)}
+      />
+      </div>
     </div>
   );
 }

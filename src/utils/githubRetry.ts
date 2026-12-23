@@ -83,6 +83,8 @@ export function isRetryableError(error: any): boolean {
     msg.includes('invalid or expired github token') ||
     msg.includes('personal access token is required') ||
     msg.includes('401') ||
+    msg.includes('404') ||
+    msg.includes('not found') ||
     msg.includes('403 forbidden: rate limit exceeded and no retry possible') ||
     msg.includes('cannot push to protected branch without rights')
   ) {

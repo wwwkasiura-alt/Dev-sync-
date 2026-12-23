@@ -33,6 +33,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { Project, GitHubUser, GitHubSyncConfig, ProjectFile } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
 import { executeWithRetry } from '../utils/githubRetry';
 
 interface GitHubSyncCenterProps {
@@ -186,7 +187,7 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         loadBranches(token, owner, currentRepo);
       }
     }
-  }, [project, user?.login]);
+  }, [project?.id, user?.login]);
 
   // If token is saved and user not loaded, verify on open
   useEffect(() => {
@@ -579,7 +580,7 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
           const payload = {
             token: token.trim(),
             repoName: repoName.trim(),
-            description: project.description || 'Built with CodeSquad AI Studio',
+            description: project.description || 'Built with CodeSquad Hub',
             isPrivate,
             commitMessage: commitMessage.trim() || `sync: project update on branch ${branch.trim() || 'main'} from CodeSquad AI`,
             branch: branch.trim() || 'main',
@@ -698,7 +699,7 @@ git remote add origin https://github.com/${user?.login || '<YOUR_USERNAME>'}/${r
 git push -u origin ${branch || 'main'}`;
 
   const handleCopyCli = () => {
-    navigator.clipboard.writeText(cliCommands);
+    copyToClipboard(cliCommands);
     setCopiedCli(true);
     setTimeout(() => setCopiedCli(false), 2000);
   };
@@ -1811,7 +1812,7 @@ git push -u origin ${branch || 'main'}`;
                   <Github className="w-8 h-8 text-slate-500 mx-auto" />
                   <p className="text-xs text-slate-300 font-medium">Connect your GitHub account above</p>
                   <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                    Once connected, all your GitHub repositories will appear here so you can import them into CodeSquad AI Studio with 1 click!
+                    Once connected, all your GitHub repositories will appear here so you can import them into CodeSquad Hub with 1 click!
                   </p>
                 </div>
               )}

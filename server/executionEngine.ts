@@ -381,9 +381,14 @@ except Exception as e:
       const child = spawn(command, args, {
         cwd: tmpDir,
         env: {
-          ...process.env,
+          PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin',
+          HOME: process.env.HOME || tmpDir,
+          TMPDIR: process.env.TMPDIR || '/tmp',
+          LANG: process.env.LANG || 'C.UTF-8',
+          LC_ALL: process.env.LC_ALL || 'C.UTF-8',
           PYTHONUNBUFFERED: '1',
           NODE_OPTIONS: '--no-warnings',
+          JAVA_TOOL_OPTIONS: '-Dfile.encoding=UTF-8',
         },
       });
 

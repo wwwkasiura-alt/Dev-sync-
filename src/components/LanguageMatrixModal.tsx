@@ -87,11 +87,11 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
   const totalCount = matrixData.length || 11;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-5xl h-[88vh] rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-4 backdrop-blur-md">
+      <div className="my-auto flex h-[92dvh] max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl">
         
         {/* Header Bar */}
-        <div className="px-6 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
               <Zap className="w-5 h-5" />
@@ -130,7 +130,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
         </div>
 
         {/* Tab switcher */}
-        <div className="px-6 bg-slate-900/60 border-b border-slate-800/80 flex items-center gap-4 text-xs font-semibold">
+        <div className="flex items-center gap-4 overflow-x-auto border-b border-slate-800/80 bg-slate-900/60 px-4 text-xs font-semibold sm:px-6">
           <button
             onClick={() => setActiveTab('matrix')}
             className={`py-2.5 border-b-2 transition-all ${

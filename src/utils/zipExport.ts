@@ -12,12 +12,18 @@ export async function exportProjectAsZip(project: Project): Promise<void> {
     rootFolder.file(file.path, file.content);
   });
 
-  // If Android project, ensure gradlew and properties exist
+  // If Android project, ensure gradle.properties and wrapper config exist
   if (project.type === 'android-apk') {
     if (!project.files.some((f) => f.path.includes('gradle.properties'))) {
       rootFolder.file(
         'gradle.properties',
         'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nkotlin.code.style=official\n'
+      );
+    }
+    if (!project.files.some((f) => f.path.includes('gradle-wrapper.properties'))) {
+      rootFolder.file(
+        'gradle/wrapper/gradle-wrapper.properties',
+        'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n'
       );
     }
   }

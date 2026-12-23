@@ -25,7 +25,7 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
   onQuickStartAndroid,
 }) => {
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-950 p-6 md:p-10 flex flex-col items-center justify-center">
+    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-transparent p-4 sm:p-6 md:p-10">
       <div className="max-w-4xl w-full space-y-8 my-auto">
         
         {/* Hero Header */}
@@ -36,10 +36,10 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
           </div>
 
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-100 tracking-tight">
-            No Fake Repositories. Start with Real Code.
+Industrial Workspace. Bring Your Own Keys.
           </h1>
           <p className="text-sm md:text-base text-slate-400 max-w-xl mx-auto leading-relaxed">
-            All sample and mock repositories have been cleared. Connect your GitHub account to import your existing repositories or initialize a new project from scratch.
+Connect GitHub to import real repositories, initialize a new multi-language project, and power the AI squad with your own OpenAI-compatible key from Settings.
           </p>
         </div>
 
@@ -63,7 +63,7 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
                   Import from GitHub
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Connect your GitHub Personal Access Token (PAT) to browse, clone, and import your real repositories directly into the AI Studio.
+                  Connect your GitHub Personal Access Token (PAT) to browse, clone, and import real repositories directly into CodeSquad Hub.
                 </p>
               </div>
 

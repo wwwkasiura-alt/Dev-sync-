@@ -33,6 +33,8 @@ interface AgentSquadRoomProps {
   onApplyPatch: (patch: CodePatch) => void;
   onApplyMultiplePatches?: (patches: CodePatch[]) => void;
   onOpenMatrixModal?: () => void;
+  aiConfigured?: boolean;
+  onOpenSettings?: () => void;
 }
 
 export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
@@ -44,6 +46,8 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
   onApplyPatch,
   onApplyMultiplePatches,
   onOpenMatrixModal,
+  aiConfigured = false,
+  onOpenSettings,
 }) => {
   const [inputText, setInputText] = useState('');
   const [targetAgent, setTargetAgent] = useState<'all' | AgentRole>('all');
@@ -167,10 +171,10 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 w-full bg-slate-950 text-slate-200 overflow-hidden">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-transparent text-slate-200 lg:flex-row">
       
       {/* Left Column: AI Team roster & quick commands */}
-      <aside className="w-72 sm:w-80 border-r border-slate-800 bg-slate-900/90 flex flex-col shrink-0 p-4 overflow-y-auto">
+      <aside className="flex max-h-[42dvh] w-full shrink-0 flex-col overflow-y-auto border-b border-slate-800 bg-slate-950/80 p-3 sm:p-4 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
         
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-4 h-4 text-indigo-400" />
@@ -239,7 +243,7 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
       </aside>
 
       {/* Main Conversation & Order Terminal */}
-      <main className="flex-1 flex flex-col min-w-0 bg-slate-950">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-transparent">
         
         {/* Top room header */}
         <div className="h-12 px-6 border-b border-slate-800 bg-slate-900/50 flex items-center justify-between">
@@ -259,10 +263,18 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-400 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Gemini AI Connected</span>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className={`flex items-center gap-2 rounded-md border px-2 py-1 text-[11px] transition ${
+              aiConfigured
+                ? 'border-emerald-700/50 bg-emerald-950/40 text-emerald-200'
+                : 'border-amber-700/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${aiConfigured ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+            <span>{aiConfigured ? 'BYOK AI Connected' : 'Add AI Key'}</span>
+          </button>
         </div>
 
         {/* Message Feed */}

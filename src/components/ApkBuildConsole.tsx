@@ -25,6 +25,30 @@ interface ApkBuildConsoleProps {
   onAskAiToFix?: (issuesSummary: string) => void;
 }
 
+const API_LEVEL_NAMES: Record<number, string> = {
+  36: 'Android 16',
+  35: 'Android 15',
+  34: 'Android 14',
+  33: 'Android 13',
+  32: 'Android 12L',
+  31: 'Android 12',
+  30: 'Android 11',
+  29: 'Android 10',
+  28: 'Android 9 Pie',
+  27: 'Android 8.1',
+  26: 'Android 8.0 Oreo',
+  25: 'Android 7.1',
+  24: 'Android 7.0 Nougat',
+  23: 'Android 6.0 Marshmallow',
+  22: 'Android 5.1',
+  21: 'Android 5.0 Lollipop',
+};
+
+const apiLevelName = (level: string): string => {
+  const n = Number(level);
+  return API_LEVEL_NAMES[n] || `API ${level}`;
+};
+
 export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
   project,
   onDownloadZip,
@@ -55,6 +79,16 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
     const minMatch = gradleFile.content.match(/minSdk\s*=?\s*(\d+)/);
     if (minMatch) detectedMinSdk = minMatch[1];
   }
+
+  const usesCompose = project.files.some(
+    (f) => f.content.includes('@Composable') || f.content.includes('runtime-compose') || f.content.includes('compose-bom')
+  );
+  const composeBomMatch = gradleFile?.content.match(/compose-bom:([\d.]+)/);
+  const composeLabel = usesCompose
+    ? `Jetpack Compose${composeBomMatch ? ` (BOM ${composeBomMatch[1]})` : ''}`
+    : 'Android Views / XML';
+  const hasGradleWrapper = project.files.some((f) => /(^|\/)gradlew$/.test(f.path));
+  const gradleCmd = hasGradleWrapper ? './gradlew' : 'gradle';
 
   // Real Project Code & Manifest Diagnostics
   const handleRunDiagnostics = () => {
@@ -88,8 +122,13 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
     if (gradleFile) {
       logs.push(`  ✓ Build script found at: ${gradleFile.path}`);
       logs.push(`  ✓ Target compileSdk: ${detectedCompileSdk} | minSdk: ${detectedMinSdk}`);
-      if (gradleFile.content.includes('compose') || gradleFile.content.includes('Material3')) {
-        logs.push(`  ✓ Jetpack Compose BOM & Material3 design configurations detected.`);
+      if (usesCompose) {
+        logs.push(`  ✓ Jetpack Compose UI detected${composeBomMatch ? ` (BOM ${composeBomMatch[1]})` : ''}.`);
+      } else {
+        logs.push(`  ⓘ Compose not detected — project appears to use Android Views / XML.`);
+      }
+      if (!hasGradleWrapper) {
+        logs.push(`  ⚠ Gradle wrapper (gradlew) not found — run "gradle wrapper" once before building.`);
       }
     } else {
       logs.push(`  ⚠ Warning: build.gradle / build.gradle.kts not found in root or app directory.`);
@@ -109,7 +148,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
     if (!hasErrors) {
       logs.push(``);
       logs.push(`SUCCESS: Android project architecture is verified and ready for Gradle compilation.`);
-      logs.push(`You can download the ZIP archive or push to GitHub to compile via ./gradlew assembleDebug.`);
+      logs.push(`You can download the ZIP archive or push to GitHub to compile via ${gradleCmd} assembleDebug.`);
       setAuditPassed(true);
     } else {
       logs.push(``);
@@ -122,7 +161,9 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
   };
 
   const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
     setCopiedCmd(id);
     setTimeout(() => setCopiedCmd(null), 2000);
   };
@@ -178,10 +219,10 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               Compile Target
             </div>
             <div className="text-sm font-bold text-slate-100 font-mono">
-              API {detectedCompileSdk} (Android 14)
+              API {detectedCompileSdk} ({apiLevelName(detectedCompileSdk)})
             </div>
             <div className="text-[11px] text-slate-500">
-              Min SDK: {detectedMinSdk} (Android 8.0 Oreo)
+              Min SDK: {detectedMinSdk} ({apiLevelName(detectedMinSdk)})
             </div>
           </div>
 
@@ -190,10 +231,10 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               UI Framework
             </div>
             <div className="text-sm font-bold text-emerald-400 font-mono">
-              Jetpack Compose (BOM 2024.06)
+              {composeLabel}
             </div>
             <div className="text-[11px] text-slate-500">
-              Material 3 design system
+              {usesCompose ? 'Material 3 design system' : 'XML layouts & Material Components'}
             </div>
           </div>
 
@@ -296,7 +337,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-200">On PC / Mac / Linux Terminal</span>
                 <button
-                  onClick={() => handleCopy('./gradlew assembleDebug', 'cmd-pc')}
+                  onClick={() => handleCopy(`${gradleCmd} assembleDebug`, 'cmd-pc')}
                   className="flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300"
                 >
                   {copiedCmd === 'cmd-pc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -306,19 +347,24 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               <p className="text-[11px] text-slate-400">
                 Extract downloaded ZIP and run in project root directory:
               </p>
-              <code className="block p-2 rounded bg-black font-mono text-emerald-400 text-xs select-all">
-                ./gradlew assembleDebug
+              <code className="block p-2 rounded bg-black font-mono text-emerald-400 text-xs select-all break-all">
+                {gradleCmd} assembleDebug
               </code>
               <p className="text-[10px] text-slate-500">
                 Output APK path: <code>app/build/outputs/apk/debug/app-debug.apk</code>
               </p>
+              {!hasGradleWrapper && (
+                <p className="text-[10px] text-amber-500/90">
+                  No wrapper in this project — install Gradle first, or run <code>gradle wrapper</code> to generate <code>./gradlew</code>.
+                </p>
+              )}
             </div>
 
             <div className="rounded-lg bg-slate-950 p-4 border border-slate-800/80 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-200">Direct USB Install to Phone</span>
                 <button
-                  onClick={() => handleCopy('./gradlew installDebug', 'cmd-phone')}
+                  onClick={() => handleCopy(`${gradleCmd} installDebug`, 'cmd-phone')}
                   className="flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300"
                 >
                   {copiedCmd === 'cmd-phone' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -328,8 +374,8 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               <p className="text-[11px] text-slate-400">
                 Connect Android phone with USB Debugging enabled:
               </p>
-              <code className="block p-2 rounded bg-black font-mono text-emerald-400 text-xs select-all">
-                ./gradlew installDebug
+              <code className="block p-2 rounded bg-black font-mono text-emerald-400 text-xs select-all break-all">
+                {gradleCmd} installDebug
               </code>
               <p className="text-[10px] text-slate-500">
                 Installs and launches the APK directly on your device screen.
