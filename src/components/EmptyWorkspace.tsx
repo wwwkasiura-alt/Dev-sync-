@@ -5,7 +5,7 @@ import {
   Plus, 
   Smartphone, 
   Sparkles, 
-  Bot, 
+  Brain, 
   Download, 
   Share2, 
   ArrowRight,
@@ -30,16 +30,16 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
         
         {/* Hero Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/60 border border-indigo-500/30 text-indigo-300 text-xs font-medium">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-950/60 border border-purple-500/30 text-purple-300 text-xs font-medium">
+            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
             <span>Clean Studio Workspace Initialized</span>
           </div>
 
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-100 tracking-tight">
-Industrial Workspace. Bring Your Own Keys.
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+            Industrial Workspace. Bring Your Own Keys.
           </h1>
           <p className="text-sm md:text-base text-slate-400 max-w-xl mx-auto leading-relaxed">
-Connect GitHub to import real repositories, initialize a new multi-language project, and power the AI squad with your own OpenAI-compatible key from Settings.
+            Connect GitHub to import real repositories, initialize a new multi-language project, and power the AI assistant with your own OpenAI-compatible key from Settings.
           </p>
         </div>
 
@@ -47,19 +47,19 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           
           {/* GitHub Sync Card */}
-          <div className="relative group rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 p-6 flex flex-col justify-between hover:border-indigo-500/50 transition-all shadow-xl">
+          <div className="relative group rounded-2xl bg-gradient-to-b from-slate-900 to-black border border-purple-500/20 p-6 flex flex-col justify-between hover:border-purple-500/50 transition-all shadow-xl">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
                   <Github className="w-6 h-6" />
                 </div>
-                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800/40">
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-800/40">
                   Full 2-Way Sync
                 </span>
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-slate-100">
+                <h3 className="text-lg font-bold text-white">
                   Import from GitHub
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
@@ -85,7 +85,7 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
 
             <button
               onClick={onOpenGitHub}
-              className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition-all group-hover:shadow-indigo-500/25"
+              className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-all group-hover:shadow-purple-500/25"
             >
               <Github className="w-4 h-4" />
               <span>Connect GitHub & Import Repo</span>
@@ -94,7 +94,7 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
           </div>
 
           {/* New Project Card */}
-          <div className="relative group rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 p-6 flex flex-col justify-between hover:border-emerald-500/50 transition-all shadow-xl">
+          <div className="relative group rounded-2xl bg-gradient-to-b from-slate-900 to-black border border-purple-500/20 p-6 flex flex-col justify-between hover:border-purple-500/50 transition-all shadow-xl">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
@@ -106,7 +106,7 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-slate-100">
+                <h3 className="text-lg font-bold text-white">
                   Create Custom Repository
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
@@ -125,7 +125,7 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Ready for 4-Agent squad collaboration & mobile bridges</span>
+                  <span>Ready for AI assistant & mobile bridges</span>
                 </li>
               </ul>
             </div>
@@ -142,7 +142,7 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
               <button
                 onClick={onQuickStartAndroid}
                 title="1-click clean Android starter"
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-purple-500/20 transition-colors"
               >
                 <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Clean Android Starter</span>
@@ -153,10 +153,10 @@ Connect GitHub to import real repositories, initialize a new multi-language proj
         </div>
 
         {/* Feature Capabilities Footer */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-xs text-slate-400">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-xl bg-black/50 border border-purple-500/20 text-xs text-slate-400">
           <div className="flex items-center gap-2">
-            <Bot className="w-4 h-4 text-indigo-400 shrink-0" />
-            <span>4-Agent Autonomous Squad</span>
+            <Brain className="w-4 h-4 text-purple-400 shrink-0" />
+            <span>AI Assistant (BYOK)</span>
           </div>
           <div className="flex items-center gap-2">
             <Share2 className="w-4 h-4 text-emerald-400 shrink-0" />

@@ -12,8 +12,7 @@ import { EmptyWorkspace } from './components/EmptyWorkspace';
 import { LanguageMatrixModal } from './components/LanguageMatrixModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ImmersiveBackground } from './components/ImmersiveBackground';
-import { INITIAL_PROJECTS, AGENTS } from './data/initialProjects';
-import { Project, ProjectFile, AgentChatMessage, GuestSubmission, AgentRole, GitHubUser, CodePatch } from './types';
+import { Project, ProjectFile, AgentChatMessage, GuestSubmission, AgentRole, GitHubUser, CodePatch, AgentInfo } from './types';
 import { exportProjectAsZip } from './utils/zipExport';
 import { getDbItem, setDbItem } from './lib/dbStorage';
 import { AiConfig, getAiConfig, requestAgentOrder } from './lib/aiClient';
@@ -23,8 +22,11 @@ const STORAGE_KEY_CHATS = 'codesquad_agent_chats_v1';
 const STORAGE_KEY_SUBMISSIONS = 'codesquad_guest_submissions_v1';
 const STORAGE_KEY_GITHUB_USER = 'codesquad_github_user_v1';
 
+// Empty agent list - user configures AI in settings, no predefined agents
+const EMPTY_AGENTS: AgentInfo[] = [];
+
 export default function App() {
-  // Load saved projects or fallback to initial
+  // Load saved projects only - start with empty workspace
   const [projects, setProjects] = useState<Project[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_PROJECTS);
@@ -37,7 +39,7 @@ export default function App() {
     } catch (e) {
       console.warn('Failed to load projects from localStorage', e);
     }
-    return INITIAL_PROJECTS;
+    return [];
   });
 
   const [activeProjectId, setActiveProjectId] = useState<string>(() => {
@@ -46,7 +48,7 @@ export default function App() {
     if (paramProject) {
       return paramProject;
     }
-    return projects[0]?.id || '';
+    return '';
   });
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0] || null;
@@ -401,13 +403,8 @@ Clean starter repository created in CodeSquad Hub.
         if (cancelled) return;
 
         if (Array.isArray(storedProjects) && storedProjects.length > 0) {
-          const safeProjects = storedProjects.map((project) =>
-            project.id === 'compose-studio-pro' && project.githubSync?.autoCommit
-              ? { ...project, githubSync: { ...project.githubSync, autoCommit: false } }
-              : project
-          );
-          setProjects(safeProjects);
-          const stillExists = safeProjects.some((project) => project.id === activeProjectId);
+          setProjects(storedProjects);
+          const stillExists = storedProjects.some((project) => project.id === activeProjectId);
           if (!stillExists) {
             setActiveProjectId(storedProjects[0].id);
             setActiveFileId(storedProjects[0].files?.[0]?.id || '');
@@ -685,7 +682,7 @@ Clean starter repository created in CodeSquad Hub.
         id: 'agent-msg-' + Date.now() + '-' + index,
         sender: turn.agent,
         agentRole: turn.agent,
-        senderName: turn.name,
+        senderName: turn.name || 'AI Assistant',
         text: turn.text,
         suggestedPatch: turn.suggestedPatch,
         suggestedPatches: turn.suggestedPatches,
@@ -941,7 +938,7 @@ Please investigate carefully with the squad:
   const projectMessages = activeProject ? chats[activeProject.id] || [] : [];
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-slate-950 font-sans text-slate-100 selection:bg-indigo-500/30 selection:text-white">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-black font-sans text-white selection:bg-purple-500/30 selection:text-white">
       <ImmersiveBackground />
 
       <div className="relative z-10 flex h-full min-h-0 flex-col">
@@ -993,7 +990,7 @@ Please investigate carefully with the squad:
             {activeTab === 'agents' && (
               <AgentSquadRoom
                 project={activeProject}
-                agents={AGENTS}
+                agents={EMPTY_AGENTS}
                 messages={projectMessages}
                 onSendOrder={handleSendOrder}
                 isLoading={isAgentLoading}

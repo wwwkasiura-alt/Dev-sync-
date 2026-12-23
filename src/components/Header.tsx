@@ -12,6 +12,7 @@ import {
   Trash2,
   Zap,
   Settings2,
+  Brain,
 } from 'lucide-react';
 import { Project, GitHubUser } from '../types';
 
@@ -58,29 +59,29 @@ export const Header: React.FC<HeaderProps> = ({
     }`;
 
   return (
-    <header className="z-40 shrink-0 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl safe-top">
+    <header className="z-40 shrink-0 border-b border-purple-500/20 bg-black/70 backdrop-blur-xl safe-top">
       <div className="mx-auto max-w-[1600px] px-2 sm:px-5">
         <div className="flex h-12 items-center justify-between gap-2 sm:h-16 sm:gap-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <div className="flex shrink-0 items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-600/20 text-indigo-300 shadow-sm sm:h-9 sm:w-9">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-purple-500/40 bg-purple-600/20 text-purple-300 shadow-sm sm:h-9 sm:w-9">
                 <FolderGit2 className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
               <div className="hidden md:block">
-                <span className="block text-sm font-bold leading-tight tracking-tight text-slate-100">
-                  CodeSquad <span className="font-normal text-indigo-400">Hub</span>
+                <span className="block text-sm font-bold leading-tight tracking-tight text-white">
+                  CodeSquad <span className="font-normal text-purple-400">Hub</span>
                 </span>
-                <span className="block text-[10px] leading-tight text-slate-500">Industrial AI &amp; APK Studio</span>
+                <span className="block text-[10px] leading-tight text-slate-500">Industrial BYOK AI &amp; APK Studio</span>
               </div>
             </div>
 
-            <div className="hidden h-5 w-px bg-slate-800 sm:block" />
+            <div className="hidden h-5 w-px bg-purple-500/20 sm:block" />
 
             <div className="relative min-w-0">
               <button
                 id="project-selector-btn"
                 onClick={() => setDropdownOpen((open) => !open)}
-                className="flex max-w-[54vw] items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900/80 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800 sm:max-w-none sm:px-3"
+                className="flex max-w-[54vw] items-center gap-1.5 rounded-md border border-purple-500/20 bg-black/50 px-2 py-1.5 text-xs font-medium text-white transition-colors hover:bg-purple-500/10 sm:max-w-none sm:px-3"
               >
                 {activeProject ? (
                   <>
@@ -96,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </span>
                   </>
                 ) : (
-                  <span className="flex items-center gap-1 font-semibold text-indigo-400">
+                  <span className="flex items-center gap-1 font-semibold text-purple-400">
                     <Plus className="h-3 w-3" />
                     <span>Select Repo</span>
                   </span>
@@ -107,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
               {dropdownOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setDropdownOpen(false)} />
-                  <div className="absolute left-0 z-50 mt-1.5 w-[min(18rem,calc(100vw-1rem))] rounded-lg border border-slate-700 bg-slate-950/95 py-1.5 shadow-2xl backdrop-blur-xl">
+                  <div className="absolute left-0 z-50 mt-1.5 w-[min(18rem,calc(100vw-1rem))] rounded-lg border border-purple-500/20 bg-black/95 py-1.5 shadow-2xl backdrop-blur-xl">
                     <div className="flex items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       <span>Your Repositories</span>
                       <span className="font-mono text-slate-500">({projects.length})</span>
@@ -121,9 +122,9 @@ export const Header: React.FC<HeaderProps> = ({
                         {projects.map((project) => (
                           <div
                             key={project.id}
-                            className={`group flex w-full items-center justify-between px-3 py-1.5 text-xs transition-colors hover:bg-slate-800/80 ${
+                            className={`group flex w-full items-center justify-between px-3 py-1.5 text-xs transition-colors hover:bg-purple-500/10 ${
                               activeProject?.id === project.id
-                                ? 'bg-indigo-600/15 font-medium text-indigo-300'
+                                ? 'bg-purple-600/15 font-medium text-purple-300'
                                 : 'text-slate-300'
                             }`}
                           >
@@ -159,13 +160,13 @@ export const Header: React.FC<HeaderProps> = ({
                         ))}
                       </div>
                     )}
-                    <div className="my-1 border-t border-slate-800" />
+                    <div className="my-1 border-t border-purple-500/20" />
                     <button
                       onClick={() => {
                         setDropdownOpen(false);
                         onOpenNewProjectModal();
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-indigo-400 hover:bg-slate-800"
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-purple-400 hover:bg-purple-500/10"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Create New Project / Repo
@@ -182,7 +183,7 @@ export const Header: React.FC<HeaderProps> = ({
                 id="language-matrix-btn"
                 onClick={onOpenMatrixModal}
                 title="Language execution matrix"
-                className="hidden items-center gap-1 rounded-md border border-indigo-700/50 bg-indigo-950/60 px-2 py-1.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-900/80 sm:flex"
+                className="hidden items-center gap-1 rounded-md border border-purple-700/50 bg-purple-950/60 px-2 py-1.5 text-[11px] font-semibold text-purple-200 transition hover:bg-purple-900/80 sm:flex"
               >
                 <Zap className="h-3 w-3 text-amber-400" />
                 <span className="hidden lg:inline">Matrix</span>
@@ -194,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
               title="BYOK settings"
               className={`relative flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition ${
                 aiConfigured
-                  ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-200 hover:bg-emerald-900/60'
+                  ? 'border-purple-700/60 bg-purple-950/50 text-purple-200 hover:bg-purple-900/60'
                   : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
               }`}
             >
@@ -202,7 +203,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="hidden lg:inline">Settings</span>
               <span
                 className={`absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full ${
-                  aiConfigured ? 'bg-emerald-400' : 'bg-amber-400'
+                  aiConfigured ? 'bg-purple-400' : 'bg-amber-400'
                 }`}
               />
             </button>
@@ -255,7 +256,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {activeProject && (
-          <nav className="flex items-center gap-1 overflow-x-auto border-t border-slate-800/60 py-1.5">
+          <nav className="flex items-center gap-1 overflow-x-auto border-t border-purple-500/20 py-1.5">
             <button id="tab-code-btn" onClick={() => onChangeTab('code')} className={tabClass(activeTab === 'code')}>
               <FolderGit2 className="h-3.5 w-3.5" />
               <span>Code</span>
@@ -264,12 +265,12 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               id="tab-agents-btn"
               onClick={() => onChangeTab('agents')}
-              className={tabClass(activeTab === 'agents', 'bg-indigo-600')}
+              className={tabClass(activeTab === 'agents', 'bg-purple-600')}
             >
-              <Bot className="h-3.5 w-3.5" />
-              <span className="hidden xs:inline">AI Squad</span>
-              <span className="xs:hidden">Squad</span>
-              <span className={`h-1.5 w-1.5 rounded-full ${aiConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              <Brain className="h-3.5 w-3.5" />
+              <span className="hidden xs:inline">AI Assistant</span>
+              <span className="xs:hidden">AI</span>
+              <span className={`h-1.5 w-1.5 rounded-full ${aiConfigured ? 'bg-purple-400' : 'bg-amber-400'}`} />
             </button>
 
             <button
