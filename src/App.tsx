@@ -453,6 +453,36 @@ Clean starter repository created in CodeSquad Hub.
     return () => window.removeEventListener('import-shared-project', handleImport as EventListener);
   }, []);
 
+  // Auto-import from /import/:shareCode URL on mount
+  useEffect(() => {
+    const path = window.location.pathname;
+    const importMatch = path.match(/^\/import\/([A-Z0-9]{12})$/i);
+    if (!importMatch) return;
+    const code = importMatch[1].toUpperCase();
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/projects/share/${code}`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (res.ok && data?.project) {
+          setProjects((prev) => {
+            if (prev.some((p) => p.id === data.project.id)) return prev;
+            return [data.project, ...prev];
+          });
+          setActiveProjectId(data.project.id);
+          setActiveFileId(data.project.files?.[0]?.id || '');
+          setActiveTab('code');
+          window.history.replaceState(null, '', '/');
+        }
+      } catch {
+        // silent - share import via URL is best-effort
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync to IndexedDB & localStorage for unlimited robust capacity
   useEffect(() => {
     if (!hasHydratedStorage) return;
