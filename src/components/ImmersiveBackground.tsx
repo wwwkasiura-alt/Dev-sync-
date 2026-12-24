@@ -35,6 +35,7 @@ export const ImmersiveBackground: React.FC = () => {
     let disposed = false;
     let frameId = 0;
     let cleanup: (() => void) | undefined;
+    let idleHandle: number;
 
     const boot = async () => {
       try {
@@ -194,10 +195,19 @@ export const ImmersiveBackground: React.FC = () => {
       }
     };
 
-    boot();
+    if (typeof window.requestIdleCallback === 'function') {
+      idleHandle = window.requestIdleCallback(() => boot(), { timeout: 1500 });
+    } else {
+      idleHandle = window.setTimeout(boot, 300);
+    }
 
     return () => {
       disposed = true;
+      if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleHandle);
+      } else {
+        window.clearTimeout(idleHandle);
+      }
       cancelAnimationFrame(frameId);
       cleanup?.();
     };
