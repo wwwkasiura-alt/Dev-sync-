@@ -25,7 +25,6 @@ interface HeaderProps {
   onChangeTab: (tab: 'code' | 'agents' | 'bridge' | 'apk') => void;
   onOpenNewProjectModal: () => void;
   onDownloadZip: () => void;
-  onOpenShareModal: () => void;
   onOpenGitHubModal: () => void;
   onOpenMatrixModal?: () => void;
   onOpenSettings: () => void;
@@ -43,7 +42,6 @@ export const Header: React.FC<HeaderProps> = ({
   onChangeTab,
   onOpenNewProjectModal,
   onDownloadZip,
-  onOpenShareModal,
   onOpenGitHubModal,
   onOpenMatrixModal,
   onOpenSettings,
@@ -233,9 +231,9 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               id="share-bridge-url-btn"
-              onClick={onOpenShareModal}
+              onClick={onOpenSettings}
               disabled={!activeProject}
-              title={activeProject ? 'Share AI bridge URL' : 'Select repository'}
+              title={activeProject ? 'Share repository via code' : 'Select repository'}
               className="flex items-center gap-1 rounded-md bg-purple-600 px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-purple-500 disabled:opacity-40"
             >
               <Share2 className="h-3.5 w-3.5" />

@@ -6,7 +6,6 @@ import { MobileAIBridge } from './components/MobileAIBridge';
 import { ApkBuildConsole } from './components/ApkBuildConsole';
 import { NewProjectModal } from './components/NewProjectModal';
 import { NewFileModal } from './components/NewFileModal';
-import { ShareModal } from './components/ShareModal';
 import { GitHubSyncCenter } from './components/GitHubSyncCenter';
 import { EmptyWorkspace } from './components/EmptyWorkspace';
 import { LanguageMatrixModal } from './components/LanguageMatrixModal';
@@ -73,7 +72,6 @@ export default function App() {
   // Modals
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
   const [isNewFileModalOpen, setIsNewFileModalOpen] = useState(false);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isGitHubModalOpen, setIsGitHubModalOpen] = useState(false);
   const [isMatrixModalOpen, setIsMatrixModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -1057,7 +1055,6 @@ Please investigate carefully with the squad:
         onChangeTab={setActiveTab}
         onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
         onDownloadZip={handleDownloadZip}
-        onOpenShareModal={() => setIsShareModalOpen(true)}
         onOpenGitHubModal={() => setIsGitHubModalOpen(true)}
         onOpenMatrixModal={() => setIsMatrixModalOpen(true)}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
@@ -1142,12 +1139,6 @@ Please investigate carefully with the squad:
         isOpen={isNewFileModalOpen}
         onClose={() => setIsNewFileModalOpen(false)}
         onCreateFile={handleCreateFile}
-      />
-
-      <ShareModal
-        isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-        project={activeProject}
       />
 
       <GitHubSyncCenter
