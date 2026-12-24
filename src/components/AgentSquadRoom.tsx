@@ -14,6 +14,7 @@ import {
   Play
 } from 'lucide-react';
 import { AgentChatMessage, AgentRole, CodePatch, Project, ExecutionResult, AgentInfo } from '../types';
+import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
 
 interface AgentSquadRoomProps {
   project: Project;
@@ -64,7 +65,8 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) throw new Error(jsonFallbackError(res.status));
       setPatchExecutionResults((prev) => ({
         ...prev,
         [uniqueKey]: {

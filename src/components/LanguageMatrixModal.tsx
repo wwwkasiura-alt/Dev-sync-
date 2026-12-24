@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { LanguageCapabilityInfo, Project, ProjectFile } from '../types';
 import { AccessibleModal } from './ui/AccessibleModal';
+import { readJsonResponse } from '../utils/apiResponse';
 
 interface LanguageMatrixModalProps {
   isOpen: boolean;
@@ -43,8 +44,8 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
     setIsLoading(true);
     try {
       const res = await fetch('/api/code/matrix-probe');
-      const data = await res.json();
-      if (data.matrix && Array.isArray(data.matrix)) {
+      const data = await readJsonResponse(res);
+      if (data && data.matrix && Array.isArray(data.matrix)) {
         setMatrixData(data.matrix);
         if (!selectedLanguage && data.matrix.length > 0) {
           setSelectedLanguage(data.matrix[0]);

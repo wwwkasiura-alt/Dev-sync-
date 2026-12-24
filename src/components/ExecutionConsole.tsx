@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ExecutionResult } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
+import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
 
 interface ExecutionConsoleProps {
   currentCode: string;
@@ -77,7 +78,10 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        throw new Error(jsonFallbackError(res.status));
+      }
       if (!res.ok) {
         throw new Error(data.error || data.stderr || 'Execution failed');
       }

@@ -14,6 +14,7 @@ const LanguageMatrixModal = lazy(() => import('./components/LanguageMatrixModal'
 import { ImmersiveBackground } from './components/ImmersiveBackground';
 import { Project, ProjectFile, AgentChatMessage, GuestSubmission, AgentRole, GitHubUser, CodePatch, AgentInfo } from './types';
 import { exportProjectAsZip } from './utils/zipExport';
+import { readJsonResponse, jsonFallbackError } from './utils/apiResponse';
 import { getDbItem, setDbItem } from './lib/dbStorage';
 import { AiConfig, getAiConfig, requestAgentOrder } from './lib/aiClient';
 
@@ -149,7 +150,10 @@ export default function App() {
           }),
         });
 
-        const data = await res.json();
+        const data = await readJsonResponse(res);
+        if (!data) {
+          throw new Error(jsonFallbackError(res.status));
+        }
         if (!res.ok) {
           throw new Error(data.error || 'Failed to auto-commit to GitHub');
         }
@@ -497,8 +501,12 @@ Clean starter repository created in DevSync.
     (async () => {
       try {
         const res = await fetch(`/api/projects/share/${code}`);
-        const data = await res.json();
+        const data = await readJsonResponse(res);
         if (cancelled) return;
+        if (!data) {
+          setImportNotice({ type: 'error', message: jsonFallbackError(res.status) });
+          return;
+        }
         if (res.ok && data?.project) {
           const result = importSharedProject(data.project as Project);
           setImportNotice({
@@ -553,8 +561,8 @@ Clean starter repository created in DevSync.
       try {
         const res = await fetch(`/api/bridge/submissions/${activeProject.id}`);
         if (res.ok) {
-          const data = await res.json();
-          if (data.submissions && data.submissions.length > 0) {
+          const data = await readJsonResponse(res);
+          if (data && data.submissions && data.submissions.length > 0) {
             setSubmissions((prev) => {
               const current = prev[activeProject.id] || [];
               const serverSubs = data.submissions.map((s: any) => ({

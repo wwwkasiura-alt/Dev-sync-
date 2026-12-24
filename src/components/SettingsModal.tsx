@@ -14,6 +14,7 @@ import {
 import { Project } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { AccessibleModal } from './ui/AccessibleModal';
+import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -119,7 +120,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ projectId: activeProject.id, project: activeProject, expiresInHours: 168 }), // 7 days
       });
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) throw new Error(jsonFallbackError(res.status));
       if (!res.ok) throw new Error(data.error || 'Failed to generate share code');
       setShareCode(data.shareCode);
       setShareUrl(`${window.location.origin}/import/${data.shareCode}`);
@@ -187,7 +189,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ shareCode: code }),
       });
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) throw new Error(jsonFallbackError(res.status));
       if (!res.ok) throw new Error(data.error || 'Import failed');
 
       if (onImportProject) {

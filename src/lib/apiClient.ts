@@ -4,6 +4,24 @@ const SESSION_HEADER = 'X-DevSync-Session';
 const originalFetch = window.fetch.bind(window);
 let sessionPromise: Promise<string> | null = null;
 
+function clearStoredToken() {
+  try {
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // sessionStorage may be unavailable in hardened contexts
+  }
+}
+
+async function forceFreshSession(): Promise<string> {
+  clearStoredToken();
+  if (!sessionPromise) {
+    sessionPromise = requestSession().finally(() => {
+      sessionPromise = null;
+    });
+  }
+  return sessionPromise;
+}
+
 function readStoredToken(): string {
   try {
     return sessionStorage.getItem(SESSION_STORAGE_KEY) || '';
@@ -64,6 +82,28 @@ function isSessionEndpoint(url: string): boolean {
   }
 }
 
+async function callWithToken(input: RequestInfo | URL, init: RequestInit | undefined, token: string): Promise<Response> {
+  if (input instanceof Request) {
+    const headers = new Headers(input.headers);
+    headers.set(SESSION_HEADER, token);
+    return originalFetch(new Request(input, { headers }), init);
+  }
+  const headers = new Headers(init?.headers || {});
+  headers.set(SESSION_HEADER, token);
+  return originalFetch(input, { ...init, headers, credentials: init?.credentials || 'include' });
+}
+
+async function isSessionRequired(res: Response): Promise<boolean> {
+  if (res.status !== 401) return false;
+  const clone = res.clone();
+  try {
+    const data = await clone.json();
+    return data?.code === 'SESSION_REQUIRED';
+  } catch {
+    return false;
+  }
+}
+
 const sessionAwareFetch: typeof window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url =
     typeof input === 'string'
@@ -85,15 +125,22 @@ const sessionAwareFetch: typeof window.fetch = async (input: RequestInfo | URL, 
 
   if (!token) return originalFetch(input, init);
 
-  if (input instanceof Request) {
-    const headers = new Headers(input.headers);
-    headers.set(SESSION_HEADER, token);
-    return originalFetch(new Request(input, { headers }), init);
+  const first = await callWithToken(input, init, token);
+  if (!(await isSessionRequired(first))) {
+    return first;
   }
 
-  const headers = new Headers(init?.headers || {});
-  headers.set(SESSION_HEADER, token);
-  return originalFetch(input, { ...init, headers, credentials: init?.credentials || 'include' });
+  // Server restarted / session store wiped: get a fresh session and retry once.
+  try {
+    const freshToken = await forceFreshSession();
+    if (freshToken) {
+      return await callWithToken(input, init, freshToken);
+    }
+  } catch {
+    // fall through and return the original 401
+  }
+
+  return first;
 };
 
 window.fetch = sessionAwareFetch;

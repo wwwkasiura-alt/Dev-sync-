@@ -36,6 +36,7 @@ import { Project, GitHubUser, GitHubSyncConfig, ProjectFile } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { executeWithRetry } from '../utils/githubRetry';
 import { AccessibleModal } from './ui/AccessibleModal';
+import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
 
 interface GitHubSyncCenterProps {
   isOpen: boolean;
@@ -226,7 +227,10 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         body: JSON.stringify({ token: inputToken.trim() }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        throw new Error(jsonFallbackError(res.status));
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Failed to authenticate with GitHub');
       }
@@ -283,8 +287,8 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: pat }),
       });
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.repos)) {
+      const data = await readJsonResponse(res);
+      if (res.ok && data && Array.isArray(data.repos)) {
         setUserRepos(data.repos);
       }
     } catch (e) {
@@ -305,8 +309,8 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: pat, owner, repo }),
       });
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.branches)) {
+      const data = await readJsonResponse(res);
+      if (res.ok && data && Array.isArray(data.branches)) {
         setBranches(data.branches);
         // Set merge head candidate default if available and not equal to base
         const otherBranch = data.branches.find((b: RemoteBranch) => b.name !== (branch || 'main'));
@@ -330,8 +334,8 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: pat, owner, repo, branch: br }),
       });
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.commits)) {
+      const data = await readJsonResponse(res);
+      if (res.ok && data && Array.isArray(data.commits)) {
         setRecentCommits(data.commits);
       }
     } catch (e) {
@@ -376,7 +380,10 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        throw new Error(jsonFallbackError(res.status));
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Failed to create branch');
       }
@@ -457,7 +464,10 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        throw new Error(jsonFallbackError(res.status));
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Failed to checkout branch files');
       }
@@ -525,7 +535,10 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        throw new Error(jsonFallbackError(res.status));
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Merge failed');
       }
@@ -597,7 +610,10 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
             body: JSON.stringify(payload),
           });
 
-          const resData = await res.json();
+          const resData = await readJsonResponse(res);
+          if (!resData) {
+            throw new Error(jsonFallbackError(res.status));
+          }
           if (!res.ok) {
             throw new Error(resData.error || 'Failed to sync with GitHub');
           }
@@ -675,7 +691,11 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        alert(jsonFallbackError(res.status));
+        return;
+      }
       if (!res.ok) {
         alert(data.error || 'Failed to import repository');
         return;

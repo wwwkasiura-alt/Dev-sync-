@@ -24,6 +24,7 @@ import {
 import { Project, GuestSubmission } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { getE2BKey } from '../lib/aiClient';
+import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
 
 interface MobileAIBridgeProps {
   project: Project;
@@ -120,8 +121,10 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
         },
         body: JSON.stringify({ project }),
       });
-      const data = await res.json();
-      if (!res.ok || data.error) {
+      const data = await readJsonResponse(res);
+      if (!data) {
+        setE2bError(jsonFallbackError(res.status));
+      } else if (!res.ok || data.error) {
         setE2bError(data.error || 'Failed to spawn E2B Cloud Sandbox');
       } else {
         setE2bResult(data);
@@ -143,7 +146,10 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ projectId: project.id }),
       });
-      const data = await res.json();
+      const data = await readJsonResponse(res);
+      if (!data) {
+        throw new Error(jsonFallbackError(res.status));
+      }
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Failed to pull changes from E2B');
       }
