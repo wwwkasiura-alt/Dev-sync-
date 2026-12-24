@@ -18,6 +18,7 @@ import {
   Info
 } from 'lucide-react';
 import { LanguageCapabilityInfo, Project, ProjectFile } from '../types';
+import { AccessibleModal } from './ui/AccessibleModal';
 
 interface LanguageMatrixModalProps {
   isOpen: boolean;
@@ -87,7 +88,13 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
   const totalCount = matrixData.length || 11;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-4 backdrop-blur-md">
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="language-matrix-modal-title"
+      panelClassName="my-auto flex h-[92dvh] max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl"
+      overlayClassName="bg-black/80"
+    >
       <div className="my-auto flex h-[92dvh] max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl">
         
         {/* Header Bar */}
@@ -98,7 +105,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-100">Universal Language Execution Matrix</h2>
+                <h2 id="language-matrix-modal-title" className="text-base font-bold text-slate-100">Universal Language Execution Matrix</h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-950 text-purple-300 border border-purple-500/40">
                   {passedCount}/{totalCount} Runtimes Verified
                 </span>
@@ -122,6 +129,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
 
             <button
               onClick={onClose}
+              aria-label="Close language matrix"
               className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -420,6 +428,6 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </AccessibleModal>
   );
 };

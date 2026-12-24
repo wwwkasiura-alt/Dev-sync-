@@ -13,6 +13,7 @@ import {
 } from '../lib/aiClient';
 import { Project } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
+import { AccessibleModal } from './ui/AccessibleModal';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -229,17 +230,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-3 sm:p-4 backdrop-blur-md">
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="settings-modal-title"
+      panelClassName="my-auto flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-purple-500/30 bg-black/95 shadow-2xl backdrop-blur-xl"
+    >
       <div className="my-auto flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-purple-500/30 bg-black/95 shadow-2xl backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-purple-500/20 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-purple-400" />
             <div>
-              <h2 className="text-sm font-bold text-white sm:text-base">BYOK Settings</h2>
+              <h2 id="settings-modal-title" className="text-sm font-bold text-white sm:text-base">BYOK Settings</h2>
               <p className="text-[11px] text-slate-400">Bring Your Own Keys - Only you control your AI</p>
             </div>
           </div>
-          <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-purple-500/10 hover:text-white transition-colors">
+          <button onClick={onClose} aria-label="Close settings" className="rounded p-1 text-slate-400 hover:bg-purple-500/10 hover:text-white transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -621,6 +627,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           </div>
         </div>
       </div>
-    </div>
+    </AccessibleModal>
   );
 };

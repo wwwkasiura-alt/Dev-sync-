@@ -188,9 +188,10 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            <button
-              onClick={onOpenSettings}
-              title="BYOK settings"
+              <button
+                onClick={onOpenSettings}
+                aria-label="Open settings"
+                title="BYOK settings"
               className={`relative flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition ${
                 aiConfigured
                   ? 'border-purple-700/60 bg-purple-950/50 text-purple-200 hover:bg-purple-900/60'

@@ -1,7 +1,28 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+const REDUCED_MOTION_KEY = 'devsync_reduced_motion_v1';
 
 export const ImmersiveBackground: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [reducedMotion, setReducedMotion] = useState(() => {
+    try {
+      return localStorage.getItem(REDUCED_MOTION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleReducedMotion = () => {
+    setReducedMotion((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(REDUCED_MOTION_KEY, next ? '1' : '0');
+      } catch {
+        // storage unavailable, in-memory only
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -9,7 +30,7 @@ export const ImmersiveBackground: React.FC = () => {
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isSmallScreen = window.innerWidth < 640;
-    if (prefersReducedMotion || isSmallScreen) return;
+    if (prefersReducedMotion || isSmallScreen || reducedMotion) return;
 
     let disposed = false;
     let frameId = 0;
@@ -180,7 +201,7 @@ export const ImmersiveBackground: React.FC = () => {
       cancelAnimationFrame(frameId);
       cleanup?.();
     };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-black" aria-hidden="true">
@@ -189,6 +210,19 @@ export const ImmersiveBackground: React.FC = () => {
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-80" />
       <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-purple-900/10 via-transparent to-transparent" />
       <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-purple-900/5 via-transparent to-transparent" />
+
+      <button
+        type="button"
+        onClick={toggleReducedMotion}
+        aria-pressed={reducedMotion}
+        title={reducedMotion ? 'Enable background motion' : 'Reduce background motion'}
+        className="pointer-events-auto absolute bottom-3 right-3 flex items-center gap-1.5 rounded-md border border-purple-500/30 bg-black/70 px-2.5 py-1.5 text-[10px] font-semibold text-slate-300 shadow backdrop-blur-md transition hover:border-purple-400/50 hover:text-white"
+      >
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${reducedMotion ? 'bg-slate-500' : 'bg-purple-400 animate-pulse'}`}
+        />
+        <span>{reducedMotion ? 'Motion: Reduced' : 'Motion: Full'}</span>
+      </button>
     </div>
   );
 };

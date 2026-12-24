@@ -35,6 +35,7 @@ import {
 import { Project, GitHubUser, GitHubSyncConfig, ProjectFile } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { executeWithRetry } from '../utils/githubRetry';
+import { AccessibleModal } from './ui/AccessibleModal';
 
 interface GitHubSyncCenterProps {
   isOpen: boolean;
@@ -713,7 +714,13 @@ git push -u origin ${branch || 'main'}`;
   const currentRepo = project?.githubSync?.repo || repoName;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="github-sync-modal-title"
+      overlayClassName="bg-black/80 backdrop-blur-xs"
+      panelClassName="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+    >
       <div className="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
@@ -724,7 +731,7 @@ git push -u origin ${branch || 'main'}`;
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-100">
+                <h3 id="github-sync-modal-title" className="text-sm font-bold text-slate-100">
                   GitHub Sync & Branch Manager
                 </h3>
                 {user ? (
@@ -746,6 +753,7 @@ git push -u origin ${branch || 'main'}`;
 
           <button
             onClick={onClose}
+            aria-label="Close GitHub sync"
             className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors"
           >
             <X className="w-4 h-4" />
@@ -1924,6 +1932,6 @@ git push -u origin ${branch || 'main'}`;
         </div>
 
       </div>
-    </div>
+    </AccessibleModal>
   );
 };

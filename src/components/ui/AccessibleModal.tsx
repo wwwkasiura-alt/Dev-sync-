@@ -45,9 +45,12 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
       }
       if (event.key !== 'Tab' || !panelRef.current) return;
 
-      const focusables = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      ).filter((el) => el.offsetParent !== null);
+      const nodes = panelRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
+      const focusables: HTMLElement[] = [];
+      for (let i = 0; i < nodes.length; i += 1) {
+        const el = nodes[i];
+        if (el instanceof HTMLElement && el.offsetParent !== null) focusables.push(el);
+      }
       if (focusables.length === 0) {
         event.preventDefault();
         return;

@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy } from 'react';
 import { Header } from './components/Header';
 import { CodeWorkspace } from './components/CodeWorkspace';
 import { AgentSquadRoom } from './components/AgentSquadRoom';
-import { MobileAIBridge } from './components/MobileAIBridge';
-import { ApkBuildConsole } from './components/ApkBuildConsole';
 import { NewProjectModal } from './components/NewProjectModal';
 import { NewFileModal } from './components/NewFileModal';
-import { GitHubSyncCenter } from './components/GitHubSyncCenter';
 import { EmptyWorkspace } from './components/EmptyWorkspace';
-import { LanguageMatrixModal } from './components/LanguageMatrixModal';
 import { SettingsModal } from './components/SettingsModal';
+
+const MobileAIBridge = lazy(() => import('./components/MobileAIBridge').then((m) => ({ default: m.MobileAIBridge })));
+const ApkBuildConsole = lazy(() => import('./components/ApkBuildConsole').then((m) => ({ default: m.ApkBuildConsole })));
+const GitHubSyncCenter = lazy(() => import('./components/GitHubSyncCenter').then((m) => ({ default: m.GitHubSyncCenter })));
+const LanguageMatrixModal = lazy(() => import('./components/LanguageMatrixModal').then((m) => ({ default: m.LanguageMatrixModal })));
 import { ImmersiveBackground } from './components/ImmersiveBackground';
 import { Project, ProjectFile, AgentChatMessage, GuestSubmission, AgentRole, GitHubUser, CodePatch, AgentInfo } from './types';
 import { exportProjectAsZip } from './utils/zipExport';
@@ -1035,6 +1036,8 @@ Please investigate carefully with the squad:
 
       {importNotice && (
         <div
+          role="status"
+          aria-live="polite"
           className={`fixed left-1/2 top-4 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-xl border px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-md ${
             importNotice.type === 'error'
               ? 'border-purple-500/60 bg-black/95 text-white'
@@ -1106,23 +1109,39 @@ Please investigate carefully with the squad:
             )}
 
             {activeTab === 'bridge' && (
-              <MobileAIBridge
-                project={activeProject}
-                submissions={projectSubmissions}
-                onSubmitPatch={handleSubmitGuestPatch}
-                onMergeSubmission={handleMergeSubmission}
-                onDismissSubmission={handleDismissSubmission}
-                onUpdateProject={handleUpdateProject}
-                onOpenSettings={() => setIsSettingsModalOpen(true)}
-              />
+              <React.Suspense
+                fallback={
+                  <div className="flex h-full items-center justify-center p-8 text-xs text-slate-400">
+                    Loading Mobile AI Bridge...
+                  </div>
+                }
+              >
+                <MobileAIBridge
+                  project={activeProject}
+                  submissions={projectSubmissions}
+                  onSubmitPatch={handleSubmitGuestPatch}
+                  onMergeSubmission={handleMergeSubmission}
+                  onDismissSubmission={handleDismissSubmission}
+                  onUpdateProject={handleUpdateProject}
+                  onOpenSettings={() => setIsSettingsModalOpen(true)}
+                />
+              </React.Suspense>
             )}
 
             {activeTab === 'apk' && (
-              <ApkBuildConsole
-                project={activeProject}
-                onDownloadZip={handleDownloadZip}
-                onAskAiToFix={handleAskAiToFixAudit}
-              />
+              <React.Suspense
+                fallback={
+                  <div className="flex h-full items-center justify-center p-8 text-xs text-slate-400">
+                    Loading APK Build Console...
+                  </div>
+                }
+              >
+                <ApkBuildConsole
+                  project={activeProject}
+                  onDownloadZip={handleDownloadZip}
+                  onAskAiToFix={handleAskAiToFixAudit}
+                />
+              </React.Suspense>
             )}
           </div>
         )}
@@ -1141,21 +1160,25 @@ Please investigate carefully with the squad:
         onCreateFile={handleCreateFile}
       />
 
-      <GitHubSyncCenter
-        isOpen={isGitHubModalOpen}
-        onClose={() => setIsGitHubModalOpen(false)}
-        project={activeProject}
-        onUpdateProject={handleUpdateProject}
-        onImportProject={handleImportProject}
-        onUserChange={setGithubUser}
-      />
+      <React.Suspense fallback={null}>
+        <GitHubSyncCenter
+          isOpen={isGitHubModalOpen}
+          onClose={() => setIsGitHubModalOpen(false)}
+          project={activeProject}
+          onUpdateProject={handleUpdateProject}
+          onImportProject={handleImportProject}
+          onUserChange={setGithubUser}
+        />
+      </React.Suspense>
 
-      <LanguageMatrixModal
-        isOpen={isMatrixModalOpen}
-        onClose={() => setIsMatrixModalOpen(false)}
-        project={activeProject}
-        onCreateFileFromTemplate={(file) => handleCreateFile(file)}
-      />
+      <React.Suspense fallback={null}>
+        <LanguageMatrixModal
+          isOpen={isMatrixModalOpen}
+          onClose={() => setIsMatrixModalOpen(false)}
+          project={activeProject}
+          onCreateFileFromTemplate={(file) => handleCreateFile(file)}
+        />
+      </React.Suspense>
 
       <SettingsModal
         isOpen={isSettingsModalOpen}

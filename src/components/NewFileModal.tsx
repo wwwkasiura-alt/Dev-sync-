@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, FileCode } from 'lucide-react';
 import { ProjectFile } from '../types';
+import { AccessibleModal } from './ui/AccessibleModal';
 
 interface NewFileModalProps {
   isOpen: boolean;
@@ -62,16 +63,22 @@ export const NewFileModal: React.FC<NewFileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3 sm:p-4 backdrop-blur-md">
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="new-file-modal-title"
+      panelClassName="my-auto max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:p-6"
+    >
       <div className="my-auto max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:p-6">
         
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <FileCode className="w-5 h-5 text-purple-400" />
-            <h3 className="text-sm font-bold text-slate-100">Add New File</h3>
+            <h3 id="new-file-modal-title" className="text-sm font-bold text-slate-100">Add New File</h3>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close new file dialog"
             className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200"
           >
             <X className="w-4 h-4" />
@@ -127,6 +134,6 @@ export const NewFileModal: React.FC<NewFileModalProps> = ({
         </form>
 
       </div>
-    </div>
+    </AccessibleModal>
   );
 };
