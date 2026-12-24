@@ -1,6 +1,6 @@
 {
-  "name": "AI Code & Agent Hub",
-  "description": "GitHub-like code and Android APK repository manager with direct GitHub push, mobile AI web bridge URLs, and interactive multi-agent team room.",
+  "name": "CodeSquad Hub",
+  "description": "Bring-your-own-key code studio with GitHub sync, Android APK builds, an AI assistant, and secure repository sharing via unique codes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_CLIENT_SIDE_BYOK_AI"]
 }

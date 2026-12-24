@@ -105,16 +105,16 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
   const getFileIcon = (fileName: string) => {
     if (fileName.endsWith('.kt') || fileName.endsWith('.java')) {
-      return <FileCode className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
+      return <FileCode className="w-3.5 h-3.5 text-purple-400 shrink-0" />;
     }
     if (fileName.endsWith('.xml')) {
-      return <Code className="w-3.5 h-3.5 text-amber-400 shrink-0" />;
+      return <Code className="w-3.5 h-3.5 text-purple-400 shrink-0" />;
     }
     if (fileName.endsWith('.gradle') || fileName.endsWith('.kts')) {
-      return <Layers className="w-3.5 h-3.5 text-indigo-400 shrink-0" />;
+      return <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />;
     }
     if (fileName.endsWith('.json')) {
-      return <FileJson className="w-3.5 h-3.5 text-sky-400 shrink-0" />;
+      return <FileJson className="w-3.5 h-3.5 text-purple-400 shrink-0" />;
     }
     return <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
   };
@@ -133,7 +133,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
         {/* Repo Title & File Actions */}
         <div className="p-2.5 sm:p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900">
           <div className="flex items-center gap-2 truncate">
-            <FolderOpen className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <FolderOpen className="w-3.5 h-3.5 text-purple-400 shrink-0" />
             <span className="font-semibold text-[11px] sm:text-xs tracking-wide uppercase text-slate-300 truncate">
               {project.name}
             </span>
@@ -143,7 +143,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
               id="workspace-add-file-btn"
               onClick={onOpenNewFileModal}
               title="Create New File"
-              className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-indigo-400 transition-colors"
+              className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-purple-400 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -166,7 +166,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
               placeholder="Search files..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-950/80 border border-slate-800 rounded px-2 pl-7 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-950/80 border border-slate-800 rounded px-2 pl-7 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-purple-500"
             />
           </div>
         </div>
@@ -184,7 +184,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 }}
                 className={`group flex items-center justify-between px-2 py-1.5 rounded cursor-pointer text-[11px] sm:text-xs transition-colors ${
                   isSelected
-                    ? 'bg-indigo-600/25 text-indigo-300 font-medium border border-indigo-500/40'
+                    ? 'bg-purple-600/25 text-purple-300 font-medium border border-purple-500/40'
                     : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
                 }`}
               >
@@ -201,7 +201,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                       }
                     }}
                     title="Delete file"
-                    className="p-0.5 text-slate-500 opacity-100 transition-opacity hover:text-rose-400 sm:opacity-0 sm:group-hover:opacity-100"
+                    className="p-0.5 text-slate-500 opacity-100 transition-opacity hover:text-purple-400 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -236,7 +236,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMobileFiles(true)}
-                  className="sm:hidden p-1 rounded bg-slate-800/90 text-indigo-300 hover:bg-slate-700 flex items-center gap-1 text-[10px] font-medium shrink-0 touch-manipulation"
+                  className="sm:hidden p-1 rounded bg-slate-800/90 text-purple-300 hover:bg-slate-700 flex items-center gap-1 text-[10px] font-medium shrink-0 touch-manipulation"
                   title="Open file list"
                 >
                   <FolderOpen className="w-3 h-3" />
@@ -250,7 +250,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                   {activeFile.language}
                 </span>
                 {isEditing && (
-                  <span className="text-[8px] sm:text-[9px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-medium shrink-0">
+                  <span className="text-[8px] sm:text-[9px] px-1 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-medium shrink-0">
                     Unsaved
                   </span>
                 )}
@@ -265,16 +265,16 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                     title={`Auto-commit enabled`}
                     className={`hidden md:flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono border transition-all ${
                       autoCommitStatus?.isAutoCommitting
-                        ? 'bg-indigo-950/80 border-indigo-500/70 text-indigo-300 animate-pulse'
+                        ? 'bg-purple-950/80 border-purple-500/70 text-purple-300 animate-pulse'
                         : autoCommitStatus?.error
-                        ? 'bg-rose-950/80 border-rose-500/60 text-rose-300'
-                        : 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
+                        ? 'bg-purple-950/80 border-purple-500/60 text-purple-300'
+                        : 'bg-purple-950/60 border-purple-500/50 text-purple-300'
                     }`}
                   >
                     {autoCommitStatus?.isAutoCommitting ? (
-                      <RotateCcw className="w-2.5 h-2.5 animate-spin text-indigo-400" />
+                      <RotateCcw className="w-2.5 h-2.5 animate-spin text-purple-400" />
                     ) : (
-                      <Zap className="w-2.5 h-2.5 text-emerald-400" />
+                      <Zap className="w-2.5 h-2.5 text-purple-400" />
                     )}
                     <span className="text-slate-200 truncate max-w-[70px]">
                       {project.githubSync.autoCommitBranch || project.githubSync.branch}
@@ -287,7 +287,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                     <button
                       id="save-code-btn"
                       onClick={handleSave}
-                      className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-[10px] sm:text-[11px] font-medium transition-colors touch-manipulation"
+                      className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white text-[10px] sm:text-[11px] font-medium transition-colors touch-manipulation"
                     >
                       <Check className="w-3 h-3" />
                       <span>Save</span>
@@ -306,7 +306,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                     <button
                       id="edit-code-btn"
                       onClick={() => setIsEditing(true)}
-                      className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-indigo-600/90 hover:bg-indigo-600 text-white text-[10px] sm:text-[11px] font-medium transition-colors touch-manipulation"
+                      className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-purple-600/90 hover:bg-purple-600 text-white text-[10px] sm:text-[11px] font-medium transition-colors touch-manipulation"
                     >
                       <Edit3 className="w-3 h-3" />
                       <span>Edit</span>
@@ -316,7 +316,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                       onClick={handleCopyCode}
                       className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] sm:text-[11px] font-medium transition-colors touch-manipulation"
                     >
-                      {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      {copied ? <Check className="w-3 h-3 text-purple-400" /> : <Copy className="w-3 h-3" />}
                       <span className="hidden xs:inline">{copied ? 'Copied' : 'Copy'}</span>
                     </button>
                   </>
@@ -326,9 +326,9 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
             {/* Pending Patch Banner if available */}
             {isPendingOnThisFile && pendingPatch && (
-              <div className="bg-indigo-950/90 border-b border-indigo-500/40 px-2.5 py-1.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 text-[11px] text-indigo-200 shrink-0">
+              <div className="bg-purple-950/90 border-b border-purple-500/40 px-2.5 py-1.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 text-[11px] text-purple-200 shrink-0">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span className="text-[10px] sm:text-xs">
                     <strong>{pendingPatch.source}</strong>: {pendingPatch.summary}
                   </span>
@@ -336,7 +336,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 <div className="flex items-center gap-1.5 self-end sm:self-auto">
                   <button
                     onClick={onApplyPendingPatch}
-                    className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-[10px] transition-colors"
+                    className="px-2 py-0.5 rounded bg-purple-600 hover:bg-purple-500 text-white font-medium text-[10px] transition-colors"
                   >
                     Apply Change
                   </button>
@@ -399,9 +399,9 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsConsoleOpen(!isConsoleOpen)}
-                  className="hover:text-indigo-300 flex items-center gap-1 font-mono transition-colors text-indigo-400"
+                  className="hover:text-purple-300 flex items-center gap-1 font-mono transition-colors text-purple-400"
                 >
-                  <Terminal className="w-2.5 h-2.5 text-indigo-400" />
+                  <Terminal className="w-2.5 h-2.5 text-purple-400" />
                   <span>{isConsoleOpen ? 'Hide Terminal' : 'Terminal'}</span>
                 </button>
               </div>
@@ -410,14 +410,14 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenMatrixModal}
-                    className="hover:text-amber-300 flex items-center gap-0.5 transition-colors text-amber-400"
+                    className="hover:text-purple-300 flex items-center gap-0.5 transition-colors text-purple-400"
                   >
-                    <Zap className="w-2.5 h-2.5 text-amber-400" />
+                    <Zap className="w-2.5 h-2.5 text-purple-400" />
                     <span>Matrix</span>
                   </button>
                 )}
                 <span className="hidden xs:flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
                   Universal Runtime
                 </span>
               </div>

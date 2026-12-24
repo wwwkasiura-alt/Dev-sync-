@@ -93,13 +93,13 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
         {/* Header Bar */}
         <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center">
               <Zap className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-slate-100">Universal Language Execution Matrix</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-950 text-purple-300 border border-purple-500/40">
                   {passedCount}/{totalCount} Runtimes Verified
                 </span>
               </div>
@@ -116,7 +116,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
               disabled={isLoading}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors"
             >
-              <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-indigo-400' : ''}`} />
+              <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-purple-400' : ''}`} />
               <span>{isLoading ? 'Testing...' : 'Re-Run Matrix Test'}</span>
             </button>
 
@@ -135,7 +135,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
             onClick={() => setActiveTab('matrix')}
             className={`py-2.5 border-b-2 transition-all ${
               activeTab === 'matrix'
-                ? 'border-indigo-500 text-indigo-300'
+                ? 'border-purple-500 text-purple-300'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -145,7 +145,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
             onClick={() => setActiveTab('test-suite')}
             className={`py-2.5 border-b-2 transition-all ${
               activeTab === 'test-suite'
-                ? 'border-indigo-500 text-indigo-300'
+                ? 'border-purple-500 text-purple-300'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -155,7 +155,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
             onClick={() => setActiveTab('architecture')}
             className={`py-2.5 border-b-2 transition-all ${
               activeTab === 'architecture'
-                ? 'border-indigo-500 text-indigo-300'
+                ? 'border-purple-500 text-purple-300'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -179,7 +179,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
                       onClick={() => setSelectedLanguage(lang)}
                       className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
                         isSelected
-                          ? 'bg-indigo-950/40 border-indigo-500 shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-500/50'
+                          ? 'bg-purple-950/40 border-purple-500 shadow-lg shadow-purple-950/50 ring-1 ring-purple-500/50'
                           : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:bg-slate-900'
                       }`}
                     >
@@ -198,13 +198,13 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
 
                           <div className="flex items-center gap-1">
                             {lang.testStatus === 'passed' ? (
-                              <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-600/40">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-600/40">
+                                <CheckCircle2 className="w-3 h-3 text-purple-400" />
                                 <span>{lang.testDurationMs}ms</span>
                               </span>
                             ) : (
-                              <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-600/40">
-                                <Info className="w-3 h-3 text-amber-400" />
+                              <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-600/40">
+                                <Info className="w-3 h-3 text-purple-400" />
                                 <span>Ready</span>
                               </span>
                             )}
@@ -218,28 +218,28 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
 
                         {/* 6 Capabilities Pills */}
                         <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono mb-3">
-                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-emerald-300">
+                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-purple-300">
                             <span>✍️</span> <span>Write</span>
                           </div>
-                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-emerald-300">
+                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-purple-300">
                             <span>📖</span> <span>Read</span>
                           </div>
-                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-emerald-300">
+                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-purple-300">
                             <span>🛠️</span> <span>Edit</span>
                           </div>
                           <div
                             className={`flex items-center justify-center gap-1 p-1 rounded border ${
                               lang.capabilities.execute
-                                ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300 font-bold'
+                                ? 'bg-purple-950/40 border-purple-800/60 text-purple-300 font-bold'
                                 : 'bg-slate-950/80 border-slate-800 text-slate-400'
                             }`}
                           >
                             <span>▶️</span> <span>Exec</span>
                           </div>
-                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-emerald-300">
+                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-purple-300">
                             <span>📦</span> <span>Pkg</span>
                           </div>
-                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-emerald-300">
+                          <div className="flex items-center justify-center gap-1 p-1 rounded bg-slate-950/80 border border-slate-800 text-purple-300">
                             <span>🖥️</span> <span>Build</span>
                           </div>
                         </div>
@@ -252,7 +252,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
                           e.stopPropagation();
                           handleCreateFile(lang);
                         }}
-                        className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white text-xs font-semibold transition-colors mt-1"
+                        className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-slate-800 hover:bg-purple-600 text-slate-200 hover:text-white text-xs font-semibold transition-colors mt-1"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Create {lang.name} File</span>
@@ -272,7 +272,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
                         {selectedLanguage.name} Runtime Environment Spec
                       </h3>
                     </div>
-                    <span className="text-xs font-mono text-indigo-300">
+                    <span className="text-xs font-mono text-purple-300">
                       Version: {selectedLanguage.version || 'Active'}
                     </span>
                   </div>
@@ -283,7 +283,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
                       <span className="text-[11px] font-semibold text-slate-400 block mb-1">
                         Sample Executable Script:
                       </span>
-                      <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-300 max-h-48 overflow-y-auto whitespace-pre">
+                      <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-purple-300 max-h-48 overflow-y-auto whitespace-pre">
                         <code>{selectedLanguage.sampleCode}</code>
                       </pre>
                     </div>
@@ -332,13 +332,13 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
                         <span className="text-[11px] font-mono text-slate-400">
                           ⏱️ {lang.testDurationMs}ms
                         </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-600/40">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-950 text-purple-300 border border-purple-600/40">
                           {lang.testStatus}
                         </span>
                       </div>
                     </div>
 
-                    <pre className="p-2.5 rounded bg-slate-950 font-mono text-[11px] text-emerald-300 border border-slate-800/80 overflow-x-auto whitespace-pre leading-relaxed">
+                    <pre className="p-2.5 rounded bg-slate-950 font-mono text-[11px] text-purple-300 border border-slate-800/80 overflow-x-auto whitespace-pre leading-relaxed">
                       <code>{lang.testOutput}</code>
                     </pre>
                   </div>
@@ -352,19 +352,19 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
             <div className="space-y-6 text-xs text-slate-300 leading-relaxed font-sans">
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-indigo-400" />
+                  <Cpu className="w-4 h-4 text-purple-400" />
                   <span>Execution Layer Architecture</span>
                 </h3>
                 <p>
-                  The system bridges AI agents and the developer through a Universal Execution Layer that dynamically selects the appropriate runtime based on file extensions, shebang lines, or explicit language targets.
+                  The system bridges the AI assistant and the developer through a Universal Execution Layer that dynamically selects the appropriate runtime based on file extensions, shebang lines, or explicit language targets.
                 </p>
 
                 <div className="p-3 rounded-lg bg-slate-950 font-mono text-[11px] text-slate-200 border border-slate-800/90 space-y-1">
-                  <div>AI Agent Squad / User</div>
-                  <div className="text-indigo-400">  ↓ (Generates / Modifies Code)</div>
+                  <div>AI Assistant / User</div>
+                  <div className="text-purple-400">  ↓ (Generates / Modifies Code)</div>
                   <div>Workspace & File Manager (CRUD)</div>
-                  <div className="text-indigo-400">  ↓ (Sends to Execution Layer)</div>
-                  <div className="text-emerald-300">Universal Execution Engine (/api/code/execute)</div>
+                  <div className="text-purple-400">  ↓ (Sends to Execution Layer)</div>
+                  <div className="text-purple-300">Universal Execution Engine (/api/code/execute)</div>
                   <div className="text-slate-400">  ├── 🐍 Python     → /usr/bin/python3</div>
                   <div className="text-slate-400">  ├── 🟨 JavaScript → /usr/local/bin/node</div>
                   <div className="text-slate-400">  ├── 🔷 TypeScript → npx tsx runner</div>
@@ -378,7 +378,7 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
                   <h4 className="font-bold text-slate-100 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <ShieldCheck className="w-4 h-4 text-purple-400" />
                     <span>Safe Execution Guardrails</span>
                   </h4>
                   <ul className="list-disc list-inside space-y-1 text-slate-400">
@@ -391,11 +391,11 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
 
                 <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
                   <h4 className="font-bold text-slate-100 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-indigo-400" />
-                    <span>AI Squad Integration</span>
+                    <Sparkles className="w-4 h-4 text-purple-400" />
+                    <span>AI Assistant Integration</span>
                   </h4>
                   <ul className="list-disc list-inside space-y-1 text-slate-400">
-                    <li>Aria, Rex, Cipher, and Nova can generate code in any language.</li>
+                    <li>The AI Assistant can generate code in any language using your own API key.</li>
                     <li>Proposed code patches can be tested with 1-click execution.</li>
                     <li>Automatic language detection in Code Workspace.</li>
                   </ul>
@@ -408,13 +408,13 @@ export const LanguageMatrixModal: React.FC<LanguageMatrixModalProps> = ({
         {/* Footer */}
         <div className="px-6 py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
           <span className="flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-purple-400" />
             <span>Multi-Language Execution Engine is Online & Active</span>
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition-colors"
+            className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold transition-colors"
           >
             Close Matrix
           </button>

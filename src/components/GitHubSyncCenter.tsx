@@ -728,8 +728,8 @@ git push -u origin ${branch || 'main'}`;
                   GitHub Sync & Branch Manager
                 </h3>
                 {user ? (
-                  <span className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800/60 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-purple-950 text-purple-400 border border-purple-800/60 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
                     Connected
                   </span>
                 ) : (
@@ -769,7 +769,7 @@ git push -u origin ${branch || 'main'}`;
                       href={user.html_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-0.5"
+                      className="text-xs font-mono text-purple-400 hover:text-purple-300 flex items-center gap-0.5"
                     >
                       @{user.login}
                       <ExternalLink className="w-2.5 h-2.5" />
@@ -783,7 +783,7 @@ git push -u origin ${branch || 'main'}`;
 
               <button
                 onClick={handleDisconnect}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-400 text-xs transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-purple-950 hover:text-purple-300 text-slate-400 text-xs transition-colors"
                 title="Disconnect GitHub account"
               >
                 <LogOut className="w-3 h-3" />
@@ -800,7 +800,7 @@ git push -u origin ${branch || 'main'}`;
                   href="https://github.com/settings/tokens/new?scopes=repo&description=CodeSquad%20AI%20Hub"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                  className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1"
                 >
                   <span>Create Token (repo scope)</span>
                   <ExternalLink className="w-3 h-3" />
@@ -813,13 +813,13 @@ git push -u origin ${branch || 'main'}`;
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="ghp_xxxxxxxxxxxxxxxxxxxx or github_pat_..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500 placeholder:text-slate-600"
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500 placeholder:text-slate-600"
                 />
                 <button
                   type="button"
                   onClick={() => handleVerifyToken(token)}
                   disabled={isVerifying || !token.trim()}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
                 >
                   {isVerifying ? (
                     <RotateCcw className="w-3.5 h-3.5 animate-spin" />
@@ -831,7 +831,7 @@ git push -u origin ${branch || 'main'}`;
               </div>
 
               {authError && (
-                <div className="text-[11px] text-rose-400 flex items-center gap-1">
+                <div className="text-[11px] text-purple-400 flex items-center gap-1">
                   <AlertCircle className="w-3 h-3" />
                   <span>{authError}</span>
                 </div>
@@ -847,7 +847,7 @@ git push -u origin ${branch || 'main'}`;
             onClick={() => setActiveTab('sync')}
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               activeTab === 'sync'
-                ? 'border-emerald-500 text-emerald-400'
+                ? 'border-purple-500 text-purple-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -865,7 +865,7 @@ git push -u origin ${branch || 'main'}`;
             }}
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               activeTab === 'branches'
-                ? 'border-cyan-500 text-cyan-400'
+                ? 'border-purple-500 text-purple-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -881,7 +881,7 @@ git push -u origin ${branch || 'main'}`;
             }}
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               activeTab === 'repos'
-                ? 'border-emerald-500 text-emerald-400'
+                ? 'border-purple-500 text-purple-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -894,7 +894,7 @@ git push -u origin ${branch || 'main'}`;
             onClick={() => setActiveTab('cli')}
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               activeTab === 'cli'
-                ? 'border-emerald-500 text-emerald-400'
+                ? 'border-purple-500 text-purple-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -912,7 +912,7 @@ git push -u origin ${branch || 'main'}`;
               
               {!project ? (
                 <div className="p-8 rounded-xl bg-slate-950/80 border border-slate-800 text-center space-y-4">
-                  <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 flex items-center justify-center mx-auto">
+                  <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center mx-auto">
                     <FolderGit2 className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
@@ -924,7 +924,7 @@ git push -u origin ${branch || 'main'}`;
                   <button
                     type="button"
                     onClick={() => setActiveTab('repos')}
-                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs transition-colors"
+                    className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-xs transition-colors"
                   >
                     Browse & Import Existing GitHub Repos
                   </button>
@@ -936,7 +936,7 @@ git push -u origin ${branch || 'main'}`;
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
                       <div>
                         <div className="text-xs font-bold text-slate-200 flex items-center gap-2">
-                          <FolderGit2 className="w-4 h-4 text-emerald-400" />
+                          <FolderGit2 className="w-4 h-4 text-purple-400" />
                           <span>Workspace Project: {project.name}</span>
                         </div>
                         <span className="text-[11px] text-slate-400">
@@ -945,14 +945,14 @@ git push -u origin ${branch || 'main'}`;
                       </div>
 
                       {project.githubSync?.lastSyncedAt ? (
-                        <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-mono">
+                        <div className="flex items-center gap-1.5 text-xs text-purple-400 font-mono">
                           <CheckCircle className="w-3.5 h-3.5" />
                           <span>
                             Last synced: {new Date(project.githubSync.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xs text-amber-400/90 font-mono">
+                        <span className="text-xs text-purple-400/90 font-mono">
                           ● Not yet synced to GitHub
                         </span>
                       )}
@@ -961,14 +961,14 @@ git push -u origin ${branch || 'main'}`;
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-slate-400">Target Branch:</span>
-                        <span className="font-mono px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800/60 font-bold flex items-center gap-1">
+                        <span className="font-mono px-2 py-0.5 rounded bg-purple-950/80 text-purple-300 border border-purple-800/60 font-bold flex items-center gap-1">
                           <GitBranch className="w-3 h-3" />
                           {branch}
                         </span>
                         <button
                           type="button"
                           onClick={() => setActiveTab('branches')}
-                          className="text-[10px] text-indigo-400 hover:text-indigo-300 underline ml-1"
+                          className="text-[10px] text-purple-400 hover:text-purple-300 underline ml-1"
                         >
                           Manage Branches
                         </button>
@@ -980,7 +980,7 @@ git push -u origin ${branch || 'main'}`;
                             href={project.githubSync.htmlUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 underline"
+                            className="font-mono text-purple-400 hover:text-purple-300 flex items-center gap-1 underline"
                           >
                             <span>{project.githubSync.owner}/{project.githubSync.repo}</span>
                             <ExternalLink className="w-3 h-3" />
@@ -992,9 +992,9 @@ git push -u origin ${branch || 'main'}`;
 
                   {/* Success Notification */}
                   {syncSuccess && (
-                    <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between">
+                    <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-500/30 text-purple-300 text-xs flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
                         <span>{syncSuccess}</span>
                       </div>
                       {project.githubSync?.htmlUrl && (
@@ -1002,7 +1002,7 @@ git push -u origin ${branch || 'main'}`;
                           href={project.githubSync.htmlUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-emerald-300 hover:text-white underline font-medium shrink-0 ml-2"
+                          className="text-xs text-purple-300 hover:text-white underline font-medium shrink-0 ml-2"
                         >
                           View on GitHub ↗
                         </a>
@@ -1012,8 +1012,8 @@ git push -u origin ${branch || 'main'}`;
 
                   {/* Error Notification */}
                   {syncError && (
-                    <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-500/30 text-purple-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-purple-400 shrink-0" />
                       <span>{syncError}</span>
                     </div>
                   )}
@@ -1031,7 +1031,7 @@ git push -u origin ${branch || 'main'}`;
                           value={repoName}
                           onChange={(e) => setRepoName(e.target.value)}
                           placeholder="e.g. quicknotes-apk"
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                         />
                         <span className="text-[10px] text-slate-500 mt-1 block">
                           Auto-created on GitHub if it doesn't exist yet.
@@ -1049,7 +1049,7 @@ git push -u origin ${branch || 'main'}`;
                               value={branch}
                               onChange={(e) => setBranch(e.target.value)}
                               placeholder="main"
-                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                             />
                             {branches.length > 0 && (
                               <select
@@ -1072,8 +1072,8 @@ git push -u origin ${branch || 'main'}`;
                             onClick={() => setIsPrivate(!isPrivate)}
                             className={`flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border text-xs font-medium transition-all ${
                               isPrivate
-                                ? 'bg-amber-950/40 border-amber-500/70 text-amber-300'
-                                : 'bg-emerald-950/40 border-emerald-500/70 text-emerald-300'
+                                ? 'bg-purple-950/40 border-purple-500/70 text-purple-300'
+                                : 'bg-purple-950/40 border-purple-500/70 text-purple-300'
                             }`}
                           >
                             {isPrivate ? <Lock className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
@@ -1087,7 +1087,7 @@ git push -u origin ${branch || 'main'}`;
                     <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                          <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
                             <Zap className="w-3.5 h-3.5" />
                           </div>
                           <div>
@@ -1121,7 +1121,7 @@ git push -u origin ${branch || 'main'}`;
                             }}
                             className="sr-only peer"
                           />
-                          <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                          <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
                         </label>
                       </div>
 
@@ -1149,7 +1149,7 @@ git push -u origin ${branch || 'main'}`;
                                   }
                                 }}
                                 placeholder="e.g. dev-autosave or feature/ai-sync"
-                                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                               />
                             </div>
                             <span className="text-[10px] text-slate-500 mt-0.5 block">
@@ -1177,14 +1177,14 @@ git push -u origin ${branch || 'main'}`;
                                     });
                                   }
                                 }}
-                                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                               >
                                 <option value={2}>2 seconds</option>
                                 <option value={3}>3 seconds (recommended)</option>
                                 <option value={5}>5 seconds</option>
                                 <option value={10}>10 seconds</option>
                               </select>
-                              <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-mono">
+                              <div className="flex items-center gap-1 text-[11px] text-purple-400 font-mono">
                                 <Clock className="w-3.5 h-3.5" />
                                 <span>Active</span>
                               </div>
@@ -1201,7 +1201,7 @@ git push -u origin ${branch || 'main'}`;
                     <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                          <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
                             <RotateCcw className="w-3.5 h-3.5" />
                           </div>
                           <div>
@@ -1236,7 +1236,7 @@ git push -u origin ${branch || 'main'}`;
                             }}
                             className="sr-only peer"
                           />
-                          <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                          <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
                         </label>
                       </div>
 
@@ -1261,7 +1261,7 @@ git push -u origin ${branch || 'main'}`;
                                   });
                                 }
                               }}
-                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                             >
                               <option value={1}>1 attempt</option>
                               <option value={3}>3 attempts (default)</option>
@@ -1289,7 +1289,7 @@ git push -u origin ${branch || 'main'}`;
                                   });
                                 }
                               }}
-                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                             >
                               <option value={1000}>1 second</option>
                               <option value={2000}>2 seconds (default)</option>
@@ -1317,7 +1317,7 @@ git push -u origin ${branch || 'main'}`;
                                   });
                                 }
                               }}
-                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                             >
                               <option value="exponential">Exponential (2^n)</option>
                               <option value="linear">Linear (n*delay)</option>
@@ -1337,14 +1337,14 @@ git push -u origin ${branch || 'main'}`;
                         value={commitMessage}
                         onChange={(e) => setCommitMessage(e.target.value)}
                         placeholder="e.g. update Kotlin UI and add dark mode support"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500"
                       />
                     </div>
 
                     <div className="pt-2 flex items-center justify-between border-t border-slate-800">
                       <div className="text-xs text-slate-400">
                         {isSyncing && (
-                          <span className="text-emerald-400 flex items-center gap-1.5 animate-pulse">
+                          <span className="text-purple-400 flex items-center gap-1.5 animate-pulse">
                             <RotateCcw className="w-3.5 h-3.5 animate-spin" />
                             {syncStatusText}
                           </span>
@@ -1354,7 +1354,7 @@ git push -u origin ${branch || 'main'}`;
                       <button
                         type="submit"
                         disabled={isSyncing || !token.trim()}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow transition-colors"
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold shadow transition-colors"
                       >
                         {isSyncing ? (
                           <RotateCcw className="w-4 h-4 animate-spin" />
@@ -1371,7 +1371,7 @@ git push -u origin ${branch || 'main'}`;
                     <div className="space-y-2 pt-2 border-t border-slate-800">
                       <div className="flex items-center justify-between text-xs text-slate-300 font-semibold">
                         <span className="flex items-center gap-1.5">
-                          <GitCommit className="w-3.5 h-3.5 text-indigo-400" />
+                          <GitCommit className="w-3.5 h-3.5 text-purple-400" />
                           <span>Recent Commits on GitHub ({project.githubSync.branch})</span>
                         </span>
                         <button
@@ -1396,7 +1396,7 @@ git push -u origin ${branch || 'main'}`;
                               href={c.html_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="font-mono text-[11px] text-indigo-400 hover:text-indigo-300 px-2 py-0.5 rounded bg-slate-900 border border-slate-800"
+                              className="font-mono text-[11px] text-purple-400 hover:text-purple-300 px-2 py-0.5 rounded bg-slate-900 border border-slate-800"
                             >
                               {c.sha}
                             </a>
@@ -1418,7 +1418,7 @@ git push -u origin ${branch || 'main'}`;
               {/* Repository Header Bar */}
               <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-cyan-950 text-cyan-400 border border-cyan-800/60">
+                  <div className="p-2 rounded-lg bg-purple-950 text-purple-400 border border-purple-800/60">
                     <GitBranch className="w-4 h-4" />
                   </div>
                   <div>
@@ -1426,7 +1426,7 @@ git push -u origin ${branch || 'main'}`;
                       <span className="text-xs font-bold text-slate-200">
                         {currentOwner}/{currentRepo}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 font-mono">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-purple-300 font-mono">
                         Active: {branch}
                       </span>
                     </div>
@@ -1440,7 +1440,7 @@ git push -u origin ${branch || 'main'}`;
                   <button
                     type="button"
                     onClick={() => setShowCreateBranchForm(!showCreateBranchForm)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>New Branch</span>
@@ -1460,24 +1460,24 @@ git push -u origin ${branch || 'main'}`;
 
               {/* Status Notifications */}
               {branchSuccess && (
-                <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-500/30 text-purple-300 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
                   <span>{branchSuccess}</span>
                 </div>
               )}
 
               {branchError && (
-                <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-500/30 text-purple-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-purple-400 shrink-0" />
                   <span>{branchError}</span>
                 </div>
               )}
 
               {/* Inline Create Branch Form */}
               {showCreateBranchForm && (
-                <form onSubmit={handleCreateBranch} className="p-4 rounded-xl bg-cyan-950/20 border border-cyan-500/40 space-y-3">
-                  <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2">
-                    <span className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                <form onSubmit={handleCreateBranch} className="p-4 rounded-xl bg-purple-950/20 border border-purple-500/40 space-y-3">
+                  <div className="flex items-center justify-between border-b border-purple-500/20 pb-2">
+                    <span className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
                       <Plus className="w-3.5 h-3.5" />
                       Create New GitHub Branch
                     </span>
@@ -1501,7 +1501,7 @@ git push -u origin ${branch || 'main'}`;
                         value={newBranchName}
                         onChange={(e) => setNewBranchName(e.target.value)}
                         placeholder="e.g. feature/compose-ui or fix-login"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                       />
                     </div>
 
@@ -1512,7 +1512,7 @@ git push -u origin ${branch || 'main'}`;
                       <select
                         value={sourceBranchName}
                         onChange={(e) => setSourceBranchName(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                       >
                         {branches.length > 0 ? (
                           branches.map((b) => (
@@ -1531,7 +1531,7 @@ git push -u origin ${branch || 'main'}`;
                     <button
                       type="submit"
                       disabled={isCreatingBranch || !newBranchName.trim()}
-                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-bold shadow transition-colors"
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold shadow transition-colors"
                     >
                       {isCreatingBranch ? (
                         <RotateCcw className="w-3.5 h-3.5 animate-spin" />
@@ -1548,7 +1548,7 @@ git push -u origin ${branch || 'main'}`;
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-slate-300 font-semibold">
                   <span className="flex items-center gap-1.5">
-                    <GitBranch className="w-3.5 h-3.5 text-cyan-400" />
+                    <GitBranch className="w-3.5 h-3.5 text-purple-400" />
                     <span>Remote Branches on GitHub ({branches.length})</span>
                   </span>
                   <span className="text-[11px] text-slate-500">
@@ -1559,7 +1559,7 @@ git push -u origin ${branch || 'main'}`;
                 {branches.length === 0 ? (
                   <div className="p-5 rounded-xl bg-slate-950/60 border border-slate-800 text-center text-xs text-slate-400">
                     {isLoadingBranches ? (
-                      <div className="flex items-center justify-center gap-2 text-cyan-300">
+                      <div className="flex items-center justify-center gap-2 text-purple-300">
                         <RotateCcw className="w-4 h-4 animate-spin" />
                         <span>Loading branches from GitHub...</span>
                       </div>
@@ -1578,7 +1578,7 @@ git push -u origin ${branch || 'main'}`;
                           key={b.name}
                           className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
                             isActive
-                              ? 'bg-cyan-950/30 border-cyan-500/60'
+                              ? 'bg-purple-950/30 border-purple-500/60'
                               : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
                           }`}
                         >
@@ -1588,13 +1588,13 @@ git push -u origin ${branch || 'main'}`;
                                 {b.name}
                               </span>
                               {isActive && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800/80 font-semibold flex items-center gap-1">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-950 text-purple-400 border border-purple-800/80 font-semibold flex items-center gap-1">
                                   <Check className="w-2.5 h-2.5" />
                                   Active Sync Target
                                 </span>
                               )}
                               {b.protected && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-400 border border-slate-700">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-purple-400 border border-slate-700">
                                   Protected
                                 </span>
                               )}
@@ -1607,8 +1607,8 @@ git push -u origin ${branch || 'main'}`;
                           <div className="flex items-center gap-2 shrink-0">
                             {/* Auto-Commit Target Indicator / Toggle */}
                             {project?.githubSync?.autoCommit && project?.githubSync?.autoCommitBranch === b.name ? (
-                              <span className="text-[10px] px-2 py-1 rounded-md bg-indigo-950/80 text-indigo-300 border border-indigo-500/50 font-semibold flex items-center gap-1">
-                                <Zap className="w-3 h-3 text-indigo-400" />
+                              <span className="text-[10px] px-2 py-1 rounded-md bg-purple-950/80 text-purple-300 border border-purple-500/50 font-semibold flex items-center gap-1">
+                                <Zap className="w-3 h-3 text-purple-400" />
                                 <span>Auto-Commit Target</span>
                               </span>
                             ) : (
@@ -1629,10 +1629,10 @@ git push -u origin ${branch || 'main'}`;
                                     setBranchSuccess(`Auto-commit configured to push to branch "${b.name}" on code save!`);
                                   }
                                 }}
-                                className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-indigo-300 border border-slate-800 text-[11px] font-medium transition-colors flex items-center gap-1"
+                                className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-purple-300 border border-slate-800 text-[11px] font-medium transition-colors flex items-center gap-1"
                                 title="Set this feature branch as the destination for auto-commits"
                               >
-                                <Zap className="w-3 h-3 text-slate-500 hover:text-indigo-400" />
+                                <Zap className="w-3 h-3 text-slate-500 hover:text-purple-400" />
                                 <span className="hidden sm:inline">Set Auto-Commit</span>
                               </button>
                             )}
@@ -1652,7 +1652,7 @@ git push -u origin ${branch || 'main'}`;
                               type="button"
                               onClick={() => handleSwitchBranch(b.name, true)}
                               disabled={isCheckingOut}
-                              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
+                              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
                               title="Pull all code files from this branch into workspace"
                             >
                               {isCheckingOut ? (
@@ -1674,7 +1674,7 @@ git push -u origin ${branch || 'main'}`;
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3 pt-4">
                 <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-                    <GitMerge className="w-4 h-4 text-emerald-400" />
+                    <GitMerge className="w-4 h-4 text-purple-400" />
                     <span>Merge Branches</span>
                   </div>
                   <span className="text-[11px] text-slate-500">
@@ -1686,16 +1686,16 @@ git push -u origin ${branch || 'main'}`;
                   <div
                     className={`p-3 rounded-lg text-xs flex items-center gap-2 ${
                       mergeResult.status === 'merged'
-                        ? 'bg-emerald-950/40 border border-emerald-500/30 text-emerald-300'
+                        ? 'bg-purple-950/40 border border-purple-500/30 text-purple-300'
                         : mergeResult.status === 'already_merged'
-                        ? 'bg-cyan-950/40 border border-cyan-500/30 text-cyan-300'
-                        : 'bg-rose-950/40 border border-rose-500/30 text-rose-300'
+                        ? 'bg-purple-950/40 border border-purple-500/30 text-purple-300'
+                        : 'bg-purple-950/40 border border-purple-500/30 text-purple-300'
                     }`}
                   >
                     {mergeResult.status === 'error' ? (
-                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                      <AlertCircle className="w-4 h-4 shrink-0 text-purple-400" />
                     ) : (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-purple-400" />
                     )}
                     <span>{mergeResult.message}</span>
                   </div>
@@ -1710,7 +1710,7 @@ git push -u origin ${branch || 'main'}`;
                       <select
                         value={mergeBaseBranch}
                         onChange={(e) => setMergeBaseBranch(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                       >
                         {branches.length > 0 ? (
                           branches.map((b) => (
@@ -1731,7 +1731,7 @@ git push -u origin ${branch || 'main'}`;
                       <select
                         value={mergeHeadBranch}
                         onChange={(e) => setMergeHeadBranch(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
                       >
                         <option value="">-- Select Source Branch --</option>
                         {branches.map((b) => (
@@ -1752,21 +1752,21 @@ git push -u origin ${branch || 'main'}`;
                       value={mergeCommitMsg}
                       onChange={(e) => setMergeCommitMsg(e.target.value)}
                       placeholder={`e.g. Merge branch '${mergeHeadBranch || 'feature'}' into '${mergeBaseBranch || 'main'}'`}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-500"
                     />
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
                     <div className="text-[11px] text-slate-400 flex items-center gap-1.5 font-mono">
                       <span>{mergeHeadBranch || '<head>'}</span>
-                      <ArrowRight className="w-3 h-3 text-indigo-400" />
+                      <ArrowRight className="w-3 h-3 text-purple-400" />
                       <span>{mergeBaseBranch || '<base>'}</span>
                     </div>
 
                     <button
                       type="submit"
                       disabled={isMergingBranch || !mergeHeadBranch || mergeHeadBranch === mergeBaseBranch}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow transition-colors"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold shadow transition-colors"
                     >
                       {isMergingBranch ? (
                         <RotateCcw className="w-3.5 h-3.5 animate-spin" />
@@ -1793,7 +1793,7 @@ git push -u origin ${branch || 'main'}`;
                     value={repoSearch}
                     onChange={(e) => setRepoSearch(e.target.value)}
                     placeholder="Search your GitHub repositories..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-500"
                   />
                 </div>
 
@@ -1835,7 +1835,7 @@ git push -u origin ${branch || 'main'}`;
                               {repo.name}
                             </span>
                             {repo.private ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-800/40">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-950/80 text-purple-400 border border-purple-800/40">
                                 Private
                               </span>
                             ) : (
@@ -1850,7 +1850,7 @@ git push -u origin ${branch || 'main'}`;
                           <div className="flex items-center gap-3 text-[10px] text-slate-500">
                             <span>Branch: {repo.default_branch}</span>
                             {repo.stars > 0 && (
-                              <span className="flex items-center gap-0.5 text-amber-400">
+                              <span className="flex items-center gap-0.5 text-purple-400">
                                 <Star className="w-2.5 h-2.5 fill-current" />
                                 {repo.stars}
                               </span>
@@ -1862,7 +1862,7 @@ git push -u origin ${branch || 'main'}`;
                           <button
                             onClick={() => handleImportRepo(repo.owner, repo.name, repo.default_branch)}
                             disabled={importingRepoName === repo.name}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
                           >
                             {importingRepoName === repo.name ? (
                               <RotateCcw className="w-3.5 h-3.5 animate-spin" />
@@ -1888,7 +1888,7 @@ git push -u origin ${branch || 'main'}`;
               </p>
 
               <div className="relative">
-                <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs text-emerald-300 overflow-x-auto leading-relaxed whitespace-pre select-text">
+                <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs text-purple-300 overflow-x-auto leading-relaxed whitespace-pre select-text">
                   {cliCommands}
                 </pre>
                 <button
@@ -1896,7 +1896,7 @@ git push -u origin ${branch || 'main'}`;
                   onClick={handleCopyCli}
                   className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors shadow"
                 >
-                  {copiedCli ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedCli ? <Check className="w-3.5 h-3.5 text-purple-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedCli ? 'Copied!' : 'Copy Commands'}</span>
                 </button>
               </div>

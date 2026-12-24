@@ -57,7 +57,7 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
         
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-5 h-5 text-emerald-400" />
+            <Smartphone className="w-5 h-5 text-purple-400" />
             <div>
               <h3 className="text-sm font-bold text-slate-100">Share AI Web Library & Bridge</h3>
               <span className="text-xs text-slate-400">Direct code & advice portal for mobile free AIs (Claude/ChatGPT)</span>
@@ -77,12 +77,12 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
             1. Server-Rendered Library URL (Give this to Claude / ChatGPT):
           </label>
           <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1 truncate rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs text-emerald-300 select-all">
+            <div className="min-w-0 flex-1 truncate rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs text-purple-300 select-all">
               {libraryUrl}
             </div>
             <button
               onClick={handleCopyUrl}
-              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors shrink-0 shadow"
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs transition-colors shrink-0 shadow"
             >
               {copiedUrl ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               <span>{copiedUrl ? 'Copied' : 'Copy URL'}</span>
@@ -91,14 +91,14 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
         </div>
 
         {/* Option B: 1-Click Complete Code Context Copy */}
-        <div className="p-3 rounded-lg bg-indigo-950/40 border border-indigo-500/20 flex items-center justify-between gap-3">
+        <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-500/20 flex items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <div className="text-xs font-bold text-indigo-200">2. Or Copy All Project Code Instantly:</div>
+            <div className="text-xs font-bold text-purple-200">2. Or Copy All Project Code Instantly:</div>
             <div className="text-[11px] text-slate-400">Agar Claude link fetch na kare, toh 1-click mein poora code copy karke Claude chat mein paste karein.</div>
           </div>
           <button
             onClick={handleCopyAllCodeContext}
-            className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shrink-0 shadow"
+            className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center gap-1.5 shrink-0 shadow"
           >
             {copiedRawCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copiedRawCode ? 'Copied All Code!' : 'Copy All Code'}</span>
@@ -113,9 +113,9 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
             </label>
             <button
               onClick={handleCopyPrompt}
-              className="text-xs text-indigo-400 hover:text-indigo-300 font-medium flex items-center gap-1"
+              className="text-xs text-purple-400 hover:text-purple-300 font-medium flex items-center gap-1"
             >
-              {copiedPrompt ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedPrompt ? <Check className="w-3.5 h-3.5 text-purple-400" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedPrompt ? 'Copied' : 'Copy Prompt'}</span>
             </button>
           </div>
@@ -125,8 +125,8 @@ Read all Kotlin, AndroidManifest, and Gradle files, and provide your advice and 
         </div>
 
         {/* Instructions */}
-        <div className="p-3 rounded-lg bg-indigo-950/40 border border-indigo-500/20 text-xs text-indigo-200 space-y-1">
-          <p className="font-semibold text-indigo-300">Kaise kaam karta hai?</p>
+        <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-500/20 text-xs text-purple-200 space-y-1">
+          <p className="font-semibold text-purple-300">Kaise kaam karta hai?</p>
           <p className="text-[11px] text-slate-300 leading-relaxed">
             Jab aapka mobile AI is link ko kholega, use saari files bina kisi login barrier ke milengi. AI wahan advice likh sakta hai aur updated code submit kar sakta hai, jo turant aapke is repository mein aa jayega!
           </p>

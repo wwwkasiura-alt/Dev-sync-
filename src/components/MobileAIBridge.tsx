@@ -288,11 +288,11 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
       <div className="max-w-5xl mx-auto space-y-8">
         
         {/* Banner Explanation */}
-        <div className="rounded-xl bg-gradient-to-r from-emerald-950/60 to-slate-900 border border-emerald-500/30 p-5 sm:p-6 shadow-lg">
+        <div className="rounded-xl bg-gradient-to-r from-purple-950/60 to-slate-900 border border-purple-500/30 p-5 sm:p-6 shadow-lg">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
-                <Smartphone className="w-5 h-5 text-emerald-400" />
+                <Smartphone className="w-5 h-5 text-purple-400" />
                 <h1 className="text-base sm:text-lg font-bold text-slate-100">
                   Mobile AI Web Bridge (Direct URL Access)
                 </h1>
@@ -304,7 +304,7 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
 
             <button
               onClick={handleCopyUrl}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition-all shrink-0 self-start sm:self-center"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow transition-all shrink-0 self-start sm:self-center"
             >
               {copiedUrl ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               <span>{copiedUrl ? 'URL Copied!' : 'Copy Web Bridge URL'}</span>
@@ -312,7 +312,7 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
           </div>
 
           {/* Quick link display */}
-          <div className="mt-4 p-2.5 rounded-lg bg-slate-950/70 border border-slate-800 font-mono text-xs text-emerald-300 flex items-center justify-between overflow-x-auto gap-3">
+          <div className="mt-4 p-2.5 rounded-lg bg-slate-950/70 border border-slate-800 font-mono text-xs text-purple-300 flex items-center justify-between overflow-x-auto gap-3">
             <span className="truncate">{libraryUrl}</span>
             <div className="flex items-center gap-2 shrink-0">
               <a
@@ -323,7 +323,7 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
               >
                 Raw Markdown ↗
               </a>
-              <span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
+              <span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-purple-950 text-purple-400 border border-purple-800">
                 Server Rendered
               </span>
             </div>
@@ -331,10 +331,10 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
         </div>
 
         {/* 1-Click Complete Code Copy Card */}
-        <div className="rounded-xl bg-indigo-950/30 border border-indigo-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-xl bg-purple-950/30 border border-purple-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-indigo-200 text-sm font-bold">
-              <Sparkles className="w-4 h-4 text-amber-400" />
+            <div className="flex items-center gap-2 text-purple-200 text-sm font-bold">
+              <Sparkles className="w-4 h-4 text-purple-400" />
               <span>Direct 1-Click Code Context for Mobile AI Apps</span>
             </div>
             <p className="text-xs text-slate-400">
@@ -343,23 +343,23 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
           </div>
           <button
             onClick={handleCopyAllCode}
-            className="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shrink-0 shadow transition-colors"
+            className="px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shrink-0 shadow transition-colors"
           >
-            {copiedAllCode ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+            {copiedAllCode ? <Check className="w-4 h-4 text-purple-300" /> : <Copy className="w-4 h-4" />}
             <span>{copiedAllCode ? 'Copied All Project Code!' : 'Copy All Code to Clipboard'}</span>
           </button>
         </div>
 
         {/* E2B Dedicated Cloud Micro-VM Sandbox Section (Zero Cookie / 15000+ Lines) */}
-        <div className="rounded-xl bg-gradient-to-r from-cyan-950/50 via-slate-900 to-slate-900 border border-cyan-500/30 p-5 shadow-lg space-y-4">
+        <div className="rounded-xl bg-gradient-to-r from-purple-950/50 via-slate-900 to-slate-900 border border-purple-500/30 p-5 shadow-lg space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Cpu className="w-5 h-5 text-cyan-400" />
+                <Cpu className="w-5 h-5 text-purple-400" />
                 <h3 className="text-sm sm:text-base font-bold text-slate-100">
                   E2B Dedicated Cloud Sandbox (No Google Cookies / 15,000+ Lines)
                 </h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-700">
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-950 text-purple-300 border border-purple-700">
                   Public Micro-VM
                 </span>
               </div>
@@ -371,11 +371,11 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
             <button
               onClick={handleSpawnE2B}
               disabled={isSpawningE2B}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-semibold shadow transition-all shrink-0 self-start sm:self-center"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-semibold shadow transition-all shrink-0 self-start sm:self-center"
             >
               {isSpawningE2B ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-cyan-200" />
+                  <Loader2 className="w-4 h-4 animate-spin text-purple-200" />
                   <span>Spawning E2B VM...</span>
                 </>
               ) : (
@@ -388,13 +388,13 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
           </div>
 
           {e2bError && (
-            <div className="p-3 rounded-lg bg-red-950/50 border border-red-500/30 text-xs text-red-200 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-lg bg-purple-950/50 border border-purple-500/30 text-xs text-purple-200 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold">E2B Sandbox Error: </span>
                 {e2bError}
                 {!hasE2BKey && (
-                  <p className="mt-1 text-[11px] text-red-300">
+                  <p className="mt-1 text-[11px] text-purple-300">
                     Open{' '}
                     <button type="button" onClick={onOpenSettings} className="underline">
                       BYOK Settings
@@ -407,24 +407,24 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
           )}
 
           {pullSuccessMsg && (
-            <div className="p-3 rounded-lg bg-emerald-950/50 border border-emerald-500/30 text-xs text-emerald-200 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="p-3 rounded-lg bg-purple-950/50 border border-purple-500/30 text-xs text-purple-200 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
               <span>{pullSuccessMsg}</span>
             </div>
           )}
 
           {e2bResult && (
-            <div className="p-4 rounded-lg bg-cyan-950/30 border border-cyan-500/40 space-y-3">
+            <div className="p-4 rounded-lg bg-purple-950/30 border border-purple-500/40 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <div className="flex items-center gap-2 text-xs font-bold text-purple-300">
+                  <ShieldCheck className="w-4 h-4 text-purple-400" />
                   <span>Live Sandbox Active: {e2bResult.sandboxId} ({e2bResult.filesCount} files synced)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handlePullFromE2B}
                     disabled={isPullingE2B}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow"
                     title="Pull files edited by Claude back into your studio workspace"
                   >
                     <DownloadCloud className={`w-3.5 h-3.5 ${isPullingE2B ? 'animate-bounce' : ''}`} />
@@ -433,9 +433,9 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
 
                   <button
                     onClick={handleCopyE2BUrl}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-900/60 hover:bg-cyan-800 text-cyan-200 border border-cyan-700/60 text-xs font-semibold"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-900/60 hover:bg-purple-800 text-purple-200 border border-purple-700/60 text-xs font-semibold"
                   >
-                    {copiedE2BUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedE2BUrl ? <Check className="w-3.5 h-3.5 text-purple-400" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedE2BUrl ? 'Copied' : 'Copy URL'}</span>
                   </button>
                 </div>
@@ -446,7 +446,7 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
                   type="text"
                   readOnly
                   value={e2bResult.publicUrl}
-                  className="flex-1 p-2 rounded bg-slate-950 border border-cyan-800/80 font-mono text-xs text-cyan-200 select-all"
+                  className="flex-1 p-2 rounded bg-slate-950 border border-purple-800/80 font-mono text-xs text-purple-200 select-all"
                 />
                 <a
                   href={e2bResult.publicUrl}
@@ -462,17 +462,17 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
               <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-300 font-mono flex items-center gap-1.5">
-                    <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                    <Terminal className="w-3.5 h-3.5 text-purple-400" />
                     <span>Claude Read & Edit Commands (GET / PUT with CORS):</span>
                   </span>
                   <button
                     onClick={handleCopyCurlGuide}
-                    className="text-[10px] text-cyan-400 hover:text-cyan-300 underline font-semibold"
+                    className="text-[10px] text-purple-400 hover:text-purple-300 underline font-semibold"
                   >
                     {copiedCurlGuide ? 'Copied Commands!' : 'Copy cURL Examples'}
                   </button>
                 </div>
-                <pre className="text-[11px] font-mono text-emerald-300 bg-slate-900/90 p-2.5 rounded border border-slate-800 overflow-x-auto">
+                <pre className="text-[11px] font-mono text-purple-300 bg-slate-900/90 p-2.5 rounded border border-slate-800 overflow-x-auto">
 {`# 1. Claude reads file list or single file:
 GET ${e2bResult.publicUrl}/api/tree
 GET ${e2bResult.publicUrl}/src/index.ts
@@ -499,16 +499,16 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
           <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-indigo-400" />
+                <Share2 className="w-4 h-4 text-purple-400" />
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
                   Step 1: Copy Prompt for Free AI App
                 </h2>
               </div>
               <button
                 onClick={handleCopyPrompt}
-                className="flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300 font-medium"
+                className="flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 font-medium"
               >
-                {copiedPrompt ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedPrompt ? <Check className="w-3.5 h-3.5 text-purple-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedPrompt ? 'Copied' : 'Copy Prompt'}</span>
               </button>
             </div>
@@ -526,7 +526,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
           <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ClipboardPaste className="w-4 h-4 text-amber-400" />
+                <ClipboardPaste className="w-4 h-4 text-purple-400" />
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
                   Step 2: Smart AI Code Importer
                 </h2>
@@ -542,20 +542,20 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
               onChange={(e) => setPasteBuffer(e.target.value)}
               placeholder="Paste mobile AI response here (e.g. 'Here is the updated MainActivity.kt: ```kotlin ... ```')..."
               rows={3}
-              className="w-full p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono placeholder-slate-500 focus:outline-none focus:border-purple-500"
             />
 
             <div className="flex items-center justify-between">
               <button
                 onClick={handleSmartParse}
                 disabled={!pasteBuffer.trim()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-medium text-xs transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-medium text-xs transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Auto-Detect & Load Code</span>
               </button>
               {parsedFileName && (
-                <span className="text-[11px] text-emerald-400 font-mono truncate max-w-[200px]">
+                <span className="text-[11px] text-purple-400 font-mono truncate max-w-[200px]">
                   ✓ Matched {parsedFileName.split('/').pop()}
                 </span>
               )}
@@ -568,7 +568,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
         <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
-              <Code2 className="w-5 h-5 text-indigo-400" />
+              <Code2 className="w-5 h-5 text-purple-400" />
               <div>
                 <h3 className="text-sm font-bold text-slate-100">
                   Direct AI Code Editor & Advice Web Portal
@@ -580,8 +580,8 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
             </div>
 
             {submittedStatus && (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-xs font-medium animate-pulse">
-                <Check className="w-4 h-4 text-emerald-400" />
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded bg-purple-950 text-purple-300 border border-purple-800 text-xs font-medium animate-pulse">
+                <Check className="w-4 h-4 text-purple-400" />
                 <span>Patch Submitted to Project!</span>
               </div>
             )}
@@ -596,7 +596,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                 <select
                   value={selectedFilePath}
                   onChange={(e) => setSelectedFilePath(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                 >
                   {project.files.map((f) => (
                     <option key={f.id} value={f.path}>
@@ -615,7 +615,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
                   placeholder="e.g. Free ChatGPT Android, Claude Mobile, DeepSeek"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500"
                 />
               </div>
             </div>
@@ -629,7 +629,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                 value={aiAdvice}
                 onChange={(e) => setAiAdvice(e.target.value)}
                 placeholder="e.g. Optimized note list performance and added responsive floating button..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500"
               />
             </div>
 
@@ -646,7 +646,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                 value={editedCode}
                 onChange={(e) => setEditedCode(e.target.value)}
                 rows={10}
-                className="w-full p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100 font-mono leading-relaxed focus:outline-none focus:border-indigo-500 select-text"
+                className="w-full p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100 font-mono leading-relaxed focus:outline-none focus:border-purple-500 select-text"
                 spellCheck={false}
               />
             </div>
@@ -654,7 +654,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow transition-colors"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Submit Code Patch to Project</span>
@@ -667,7 +667,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
         <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <GitPullRequest className="w-4 h-4 text-emerald-400" />
+              <GitPullRequest className="w-4 h-4 text-purple-400" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
                 Incoming AI Patches & Submissions ({submissions.length})
               </h3>
@@ -688,7 +688,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-xs text-slate-100">{sub.author}</span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-mono">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-purple-950 text-purple-400 border border-purple-800 font-mono">
                         {sub.filePath}
                       </span>
                       <span className="text-[10px] text-slate-500">
@@ -701,7 +701,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => onMergeSubmission(sub)}
-                      className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs flex items-center gap-1.5 shadow transition-colors"
+                      className="px-3 py-1.5 rounded bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs flex items-center gap-1.5 shadow transition-colors"
                     >
                       <Check className="w-3.5 h-3.5" />
                       Merge & Apply Code

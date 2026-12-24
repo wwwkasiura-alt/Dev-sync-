@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
     const newProj: Project = {
       id: projectId,
       name: name.trim(),
-      description: description.trim() || 'Custom code and agent repository',
+      description: description.trim() || 'Custom code repository',
       type,
       version: '1.0.0',
       createdAt: Date.now(),
@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
         
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
-            <FolderPlus className="w-5 h-5 text-indigo-400" />
+            <FolderPlus className="w-5 h-5 text-purple-400" />
             <h3 className="text-sm font-bold text-slate-100">Create New Project</h3>
           </div>
           <button
@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. MyFitnessTracker, CryptoBot, SmartNotes"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500"
             />
           </div>
 
@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief summary of what this repo is for..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500"
             />
           </div>
 
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
                 onClick={() => setType('android-apk')}
                 className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
                   type === 'android-apk'
-                    ? 'bg-emerald-950/40 border-emerald-500/70 text-emerald-300'
+                    ? 'bg-purple-950/40 border-purple-500/70 text-purple-300'
                     : 'bg-slate-950/50 border-slate-800 text-slate-400 hover:bg-slate-800'
                 }`}
               >
@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
                 onClick={() => setType('web-app')}
                 className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
                   type === 'web-app'
-                    ? 'bg-indigo-950/40 border-indigo-500/70 text-indigo-300'
+                    ? 'bg-purple-950/40 border-purple-500/70 text-purple-300'
                     : 'bg-slate-950/50 border-slate-800 text-slate-400 hover:bg-slate-800'
                 }`}
               >
@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow transition-colors"
+              className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow transition-colors"
             >
               Create Repository
             </button>

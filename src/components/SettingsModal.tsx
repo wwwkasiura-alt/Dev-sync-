@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, KeyRound, Cpu, CheckCircle2, AlertCircle, Loader2, ShieldCheck, Trash2, ToggleRight, ToggleLeft, HelpCircle, Eye, EyeOff, Share2, Copy, Check, Clock, Link, ExternalLink } from 'lucide-react';
+import { X, KeyRound, Cpu, CheckCircle2, AlertCircle, Loader2, ShieldCheck, Trash2, HelpCircle, Eye, EyeOff, Share2, Copy, Link, ExternalLink } from 'lucide-react';
 import {
   AiConfig,
   DEFAULT_AI_BASE_URL,
@@ -12,15 +12,17 @@ import {
   clearAiConfig,
 } from '../lib/aiClient';
 import { Project } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaved?: (config: AiConfig) => void;
   activeProject?: Project | null;
+  onImportProject?: (project: Project) => 'imported' | 'existing';
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved, activeProject }) => {
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved, activeProject, onImportProject }) => {
   const [config, setConfig] = useState<AiConfig>(getAiConfig());
   const [e2bKey, setE2bKey] = useState(getE2BKey());
   const [status, setStatus] = useState<{ type: 'idle' | 'testing' | 'success' | 'error'; message: string }>({
@@ -112,12 +114,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       const res = await fetch('/api/projects/share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: activeProject.id, expiresInHours: 168 }), // 7 days
+        body: JSON.stringify({ projectId: activeProject.id, project: activeProject, expiresInHours: 168 }), // 7 days
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to generate share code');
       setShareCode(data.shareCode);
-      setShareUrl(data.shareUrl);
+      setShareUrl(`${window.location.origin}/import/${data.shareCode}`);
       setShareExpiresAt(data.expiresAt);
       setStatus({ type: 'success', message: 'Share code generated! Valid for 7 days.' });
     } catch (err: any) {
@@ -127,20 +129,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     }
   };
 
+  const handleCopyShareCode = async () => {
+    if (!shareCode) return;
+    const copied = await copyToClipboard(shareCode);
+    setStatus({
+      type: copied ? 'success' : 'error',
+      message: copied ? 'Share code copied to clipboard!' : 'Failed to copy share code',
+    });
+  };
+
   const handleCopyShareUrl = async () => {
     if (!shareUrl) return;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setStatus({ type: 'success', message: 'Share URL copied to clipboard!' });
-    } catch {
-      setStatus({ type: 'error', message: 'Failed to copy' });
-    }
+    const copied = await copyToClipboard(shareUrl);
+    setStatus({
+      type: copied ? 'success' : 'error',
+      message: copied ? 'Share URL copied to clipboard!' : 'Failed to copy share URL',
+    });
   };
 
   const handleImportShare = async () => {
     const code = importShareCode.trim().toUpperCase();
     if (!code) {
       setImportStatus({ type: 'error', message: 'Enter a share code' });
+      return;
+    }
+    if (code.length !== 12) {
+      setImportStatus({ type: 'error', message: 'Share code must be 12 characters long' });
       return;
     }
     setImportLoading(true);
@@ -153,10 +167,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Import failed');
-      
-      setImportStatus({ type: 'success', message: 'Project ready to import!' });
-      // Trigger import via window event
-      window.dispatchEvent(new CustomEvent('import-shared-project', { detail: data.project }));
+
+      const result = onImportProject
+        ? onImportProject(data.project)
+        : (window.dispatchEvent(new CustomEvent('import-shared-project', { detail: data.project })), 'imported');
+      setImportStatus({
+        type: 'success',
+        message:
+          result === 'existing'
+            ? 'Repository already in your workspace — opened it instead.'
+            : 'Repository imported successfully! Opening it now.',
+      });
+      setImportShareCode('');
     } catch (err: any) {
       setImportStatus({ type: 'error', message: err.message });
     } finally {
@@ -290,7 +312,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           {/* E2B Section */}
           <div className="space-y-2 border-t border-slate-800 pt-4">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-              <Cpu className="h-4 w-4 text-cyan-400" />
+              <Cpu className="h-4 w-4 text-purple-400" />
               <span>E2B Sandbox (optional)</span>
             </div>
             <div className="relative">
@@ -300,7 +322,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                 value={e2bKey}
                 onChange={(e) => setE2bKey(e.target.value)}
                 placeholder="e2b_..."
-                className="w-full rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none pr-10"
+                className="w-full rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white focus:border-purple-500 focus:outline-none pr-10"
               />
               <button
                 type="button"
@@ -316,7 +338,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           {/* Repository Sharing Section */}
           <div className="space-y-3 border-t border-slate-800 pt-4">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-              <Share2 className="h-4 w-4 text-emerald-400" />
+              <Share2 className="h-4 w-4 text-purple-400" />
               <span>Share Repository</span>
             </div>
             <p className="text-[11px] text-slate-400">
@@ -330,7 +352,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                     type="button"
                     onClick={handleGenerateShare}
                     disabled={shareLoading}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-purple-600/80 hover:bg-purple-600 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                   >
                     {shareLoading ? (
                       <>
@@ -345,14 +367,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                     )}
                   </button>
                 ) : (
-                  <div className="space-y-3 p-4 rounded-lg border border-emerald-500/30 bg-emerald-950/20">
+                  <div className="space-y-3 p-4 rounded-lg border border-purple-500/30 bg-purple-950/20">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <div className="p-2 rounded bg-emerald-600/20 border border-emerald-500/30">
-                          <Share2 className="h-4 w-4 text-emerald-400" />
+                        <div className="p-2 rounded bg-purple-600/20 border border-purple-500/30">
+                          <Share2 className="h-4 w-4 text-purple-400" />
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-emerald-300">Share Code Ready</div>
+                          <div className="text-xs font-bold text-purple-300">Share Code Ready</div>
                           <div className="text-[10px] text-slate-400">
                             Expires: {shareExpiresAt ? formatTime(shareExpiresAt) : 'Unknown'}
                           </div>
@@ -364,17 +386,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                       <div>
                         <label className="mb-1 block text-[10px] font-medium text-slate-400">Share Code</label>
                         <div className="flex items-center gap-2">
-                          <code className="flex-1 bg-black/50 border border-slate-700 rounded px-3 py-2 font-mono text-xs text-emerald-300 break-all">
+                          <code className="flex-1 bg-black/50 border border-slate-700 rounded px-3 py-2 font-mono text-xs text-purple-300 break-all">
                             {shareCode}
                           </code>
                           <button
                             type="button"
-                            onClick={async () => {
-                              await navigator.clipboard.writeText(shareCode);
-                              setStatus({ type: 'success', message: 'Share code copied!' });
-                            }}
-                            className="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
+                            onClick={handleCopyShareCode}
+                            className="flex items-center gap-1.5 px-3 py-2 rounded bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white transition-colors"
                           >
+                            <Copy className="h-3.5 w-3.5" />
                             Copy
                           </button>
                         </div>
@@ -392,25 +412,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                           <button
                             type="button"
                             onClick={handleCopyShareUrl}
-                            className="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
+                            className="flex items-center gap-1.5 px-3 py-2 rounded bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white transition-colors"
                           >
+                            <Copy className="h-3.5 w-3.5" />
                             Copy URL
                           </button>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-2 border-t border-emerald-500/20">
+                    <div className="flex items-center gap-2 pt-2 border-t border-purple-500/20">
                       <button
                         type="button"
-                        onClick={() => {
-                          setShareCode('');
-                          setShareUrl('');
-                          setShareExpiresAt(null);
-                        }}
-                        className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800/50 text-xs text-slate-300 hover:bg-slate-700 border border-slate-700"
+                        onClick={handleGenerateShare}
+                        disabled={shareLoading}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800/50 text-xs text-slate-200 hover:bg-purple-600 border border-purple-500/40 disabled:opacity-50 transition-colors"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        {shareLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
                         Generate New Code
                       </button>
                       <span className="text-[10px] text-slate-500 ml-auto">
@@ -429,26 +447,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
             {/* Import Shared Repository */}
             <div className="space-y-3 border-t border-slate-800 pt-4 mt-4">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-                <Link className="h-4 w-4 text-cyan-400" />
+                <Link className="h-4 w-4 text-purple-400" />
                 <span>Import Shared Repository</span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Enter a share code received from another DevSync user to import their repository.
+                Enter a share code received from another user to import their repository.
               </p>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={importShareCode}
-                  onChange={(e) => setImportShareCode(e.target.value.toUpperCase())}
+                  onChange={(e) => setImportShareCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
                   placeholder="Enter 12-char share code (e.g. A1B2C3D4E5F6)"
-                  className="flex-1 rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                  className="flex-1 rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
                   maxLength={12}
                 />
                 <button
                   type="button"
                   onClick={handleImportShare}
                   disabled={importLoading || !importShareCode.trim()}
-                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
+                  className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
                 >
                   {importLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Import'}
                 </button>
@@ -457,10 +475,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                 <div
                   className={`flex items-center gap-2 rounded-lg border p-2 text-xs ${
                     importStatus.type === 'error'
-                      ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
+                      ? 'border-purple-500/40 bg-purple-950/40 text-purple-200'
                       : importStatus.type === 'success'
-                      ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
-                      : 'border-cyan-500/40 bg-cyan-950/40 text-cyan-200'
+                      ? 'border-purple-500/40 bg-purple-950/40 text-purple-200'
+                      : 'border-purple-500/40 bg-purple-950/40 text-purple-200'
                   }`}
                 >
                   {importStatus.type === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : importStatus.type === 'error' ? <AlertCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -474,9 +492,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
             <div
               className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${
                 status.type === 'error'
-                  ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
+                  ? 'border-purple-500/40 bg-purple-950/40 text-purple-200'
                   : status.type === 'success'
-                  ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
+                  ? 'border-purple-500/40 bg-purple-950/40 text-purple-200'
                   : 'border-purple-500/40 bg-purple-950/40 text-purple-200'
               }`}
             >
@@ -494,10 +512,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           {/* Data Persistence Info */}
           <div className="rounded-lg border border-slate-700/50 bg-black/50 p-3 mt-2">
             <div className="flex items-start gap-2 text-[11px] text-slate-400">
-              <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
+              <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-purple-400" />
               <span>
                 <strong className="text-slate-300">Your Data Safety:</strong> All projects, code, and keys are stored locally in your browser (IndexedDB + localStorage).
-                Nothing is sent to our servers. Your code persists across sessions and will never be deleted unless you explicitly remove it.
+                A repository is only sent to our server when you generate a share code, and share codes stay valid for 7 days (saved on the server, even after restarts).
+                Your code persists across sessions and will never be deleted unless you explicitly remove it.
               </span>
             </div>
           </div>

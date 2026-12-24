@@ -53,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  const tabClass = (active: boolean, accent = 'bg-slate-700') =>
+  const tabClass = (active: boolean, accent = 'bg-purple-600') =>
     `flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-all sm:text-xs ${
       active ? `${accent} text-white shadow-sm` : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
     }`;
@@ -89,8 +89,8 @@ export const Header: React.FC<HeaderProps> = ({
                     <span
                       className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[9px] sm:text-[10px] ${
                         activeProject.type === 'android-apk'
-                          ? 'border-emerald-800/50 bg-emerald-950 text-emerald-400'
-                          : 'border-blue-800/50 bg-blue-950 text-blue-400'
+                          ? 'border-purple-800/50 bg-purple-950 text-purple-400'
+                          : 'border-purple-800/50 bg-purple-950 text-purple-400'
                       }`}
                     >
                       {activeProject.type === 'android-apk' ? 'APK' : 'WEB'}
@@ -151,7 +151,7 @@ export const Header: React.FC<HeaderProps> = ({
                                   }
                                 }}
                                 title="Delete repository"
-                                className="ml-2 shrink-0 rounded p-1 text-slate-500 opacity-100 transition hover:bg-rose-950 hover:text-rose-400 sm:opacity-0 sm:group-hover:opacity-100"
+                                className="ml-2 shrink-0 rounded p-1 text-slate-500 opacity-100 transition hover:bg-purple-950 hover:text-purple-400 sm:opacity-0 sm:group-hover:opacity-100"
                               >
                                 <Trash2 className="h-3 w-3" />
                               </button>
@@ -185,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Language execution matrix"
                 className="hidden items-center gap-1 rounded-md border border-purple-700/50 bg-purple-950/60 px-2 py-1.5 text-[11px] font-semibold text-purple-200 transition hover:bg-purple-900/80 sm:flex"
               >
-                <Zap className="h-3 w-3 text-amber-400" />
+                <Zap className="h-3 w-3 text-purple-400" />
                 <span className="hidden lg:inline">Matrix</span>
               </button>
             )}
@@ -203,7 +203,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="hidden lg:inline">Settings</span>
               <span
                 className={`absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full ${
-                  aiConfigured ? 'bg-purple-400' : 'bg-amber-400'
+                  aiConfigured ? 'bg-purple-400' : 'bg-slate-500'
                 }`}
               />
             </button>
@@ -217,7 +217,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <img src={githubUser.avatar_url} alt={githubUser.login} className="h-3.5 w-3.5 rounded-full border border-slate-600" />
                 <span className="hidden font-mono text-[10px] xl:inline">@{githubUser.login}</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
               </button>
             ) : (
               <button
@@ -236,7 +236,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenShareModal}
               disabled={!activeProject}
               title={activeProject ? 'Share AI bridge URL' : 'Select repository'}
-              className="flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-md bg-purple-600 px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-purple-500 disabled:opacity-40"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Share</span>
@@ -270,19 +270,19 @@ export const Header: React.FC<HeaderProps> = ({
               <Brain className="h-3.5 w-3.5" />
               <span className="hidden xs:inline">AI Assistant</span>
               <span className="xs:hidden">AI</span>
-              <span className={`h-1.5 w-1.5 rounded-full ${aiConfigured ? 'bg-purple-400' : 'bg-amber-400'}`} />
+              <span className={`h-1.5 w-1.5 rounded-full ${aiConfigured ? 'bg-purple-400' : 'bg-slate-500'}`} />
             </button>
 
             <button
               id="tab-bridge-btn"
               onClick={() => onChangeTab('bridge')}
-              className={tabClass(activeTab === 'bridge', 'bg-emerald-600')}
+              className={tabClass(activeTab === 'bridge', 'bg-purple-600')}
             >
               <Smartphone className="h-3.5 w-3.5" />
               <span className="hidden xs:inline">Mobile Bridge</span>
               <span className="xs:hidden">Bridge</span>
               {pendingSubmissionsCount > 0 && (
-                <span className="rounded-full bg-amber-400 px-1 py-0.5 text-[9px] font-bold leading-none text-slate-900">
+                <span className="rounded-full bg-purple-400 px-1 py-0.5 text-[9px] font-bold leading-none text-slate-900">
                   {pendingSubmissionsCount}
                 </span>
               )}

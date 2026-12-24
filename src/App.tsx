@@ -52,6 +52,8 @@ export default function App() {
   });
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0] || null;
+  const projectsRef = useRef<Project[]>(projects);
+  projectsRef.current = projects;
 
   const [activeFileId, setActiveFileId] = useState<string>(() => {
     return activeProject?.files[0]?.id || '';
@@ -77,6 +79,7 @@ export default function App() {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => getAiConfig());
   const [hasHydratedStorage, setHasHydratedStorage] = useState(false);
+  const [importNotice, setImportNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // GitHub user profile state
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(() => {
@@ -194,6 +197,30 @@ export default function App() {
     setActiveFileId(newProject.files[0]?.id || '');
     setActiveTab('code');
   };
+
+  const importSharedProject = useCallback((project: Project): 'imported' | 'existing' => {
+    if (!project || !project.id) return 'existing';
+    const exists = projectsRef.current.some((p) => p.id === project.id);
+    if (exists) {
+      setActiveProjectId(project.id);
+      setActiveFileId(project.files?.[0]?.id || '');
+      setActiveTab('code');
+      return 'existing';
+    }
+    const nextProjects = [project, ...projectsRef.current];
+    projectsRef.current = nextProjects;
+    setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [project, ...prev]));
+    setActiveProjectId(project.id);
+    setActiveFileId(project.files?.[0]?.id || '');
+    setActiveTab('code');
+    return 'imported';
+  }, []);
+
+  useEffect(() => {
+    if (!importNotice) return;
+    const timer = setTimeout(() => setImportNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [importNotice]);
 
   // Chat messages store: projectId -> messages[]
   const [chats, setChats] = useState<Record<string, AgentChatMessage[]>>(() => {
@@ -432,29 +459,27 @@ Clean starter repository created in CodeSquad Hub.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Listen for shared project import from SettingsModal
+  // Listen for shared project import from SettingsModal (fallback custom event)
   useEffect(() => {
     const handleImport = (event: CustomEvent) => {
       const project = event.detail as Project;
-      if (project && project.id) {
-        // Check if project already exists
-        setProjects((prev) => {
-          if (prev.some((p) => p.id === project.id)) {
-            return prev;
-          }
-          return [project, ...prev];
-        });
-        setActiveProjectId(project.id);
-        setActiveFileId(project.files[0]?.id || '');
-        setActiveTab('code');
-      }
+      if (!project || !project.id) return;
+      const result = importSharedProject(project);
+      setImportNotice({
+        type: 'success',
+        message:
+          result === 'existing'
+            ? 'Repository already in your workspace — opened it instead.'
+            : 'Repository imported successfully!',
+      });
     };
     window.addEventListener('import-shared-project', handleImport as EventListener);
     return () => window.removeEventListener('import-shared-project', handleImport as EventListener);
-  }, []);
+  }, [importSharedProject]);
 
-  // Auto-import from /import/:shareCode URL on mount
+  // Auto-import from /import/:shareCode URL once local storage has hydrated
   useEffect(() => {
+    if (!hasHydratedStorage) return;
     const path = window.location.pathname;
     const importMatch = path.match(/^\/import\/([A-Z0-9]{12})$/i);
     if (!importMatch) return;
@@ -466,22 +491,30 @@ Clean starter repository created in CodeSquad Hub.
         const data = await res.json();
         if (cancelled) return;
         if (res.ok && data?.project) {
-          setProjects((prev) => {
-            if (prev.some((p) => p.id === data.project.id)) return prev;
-            return [data.project, ...prev];
+          const result = importSharedProject(data.project as Project);
+          setImportNotice({
+            type: 'success',
+            message:
+              result === 'existing'
+                ? 'Repository already in your workspace — opened it instead.'
+                : `Repository "${data.project.name || 'Shared project'}" imported successfully!`,
           });
-          setActiveProjectId(data.project.id);
-          setActiveFileId(data.project.files?.[0]?.id || '');
-          setActiveTab('code');
-          window.history.replaceState(null, '', '/');
+        } else {
+          setImportNotice({
+            type: 'error',
+            message: data?.error || 'Invalid or expired share link.',
+          });
         }
       } catch {
-        // silent - share import via URL is best-effort
+        if (!cancelled) {
+          setImportNotice({ type: 'error', message: 'Could not reach the server to import this repository.' });
+        }
+      } finally {
+        if (!cancelled) window.history.replaceState(null, '', '/');
       }
     })();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hasHydratedStorage, importSharedProject]);
 
   // Sync to IndexedDB & localStorage for unlimited robust capacity
   useEffect(() => {
@@ -992,6 +1025,18 @@ Please investigate carefully with the squad:
     <div className="relative flex h-dvh flex-col overflow-hidden bg-black font-sans text-white selection:bg-purple-500/30 selection:text-white">
       <ImmersiveBackground />
 
+      {importNotice && (
+        <div
+          className={`fixed left-1/2 top-4 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-xl border px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-md ${
+            importNotice.type === 'error'
+              ? 'border-purple-500/60 bg-black/95 text-white'
+              : 'border-purple-500/40 bg-purple-950/90 text-purple-100'
+          }`}
+        >
+          {importNotice.message}
+        </div>
+      )}
+
       <div className="relative z-10 flex h-full min-h-0 flex-col">
       <Header
         projects={projects}
@@ -1116,6 +1161,7 @@ Please investigate carefully with the squad:
         onClose={() => setIsSettingsModalOpen(false)}
         onSaved={(config) => setAiConfig(config)}
         activeProject={activeProject}
+        onImportProject={importSharedProject}
       />
       </div>
     </div>

@@ -176,7 +176,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
         <div className="rounded-xl bg-slate-900 border border-slate-800 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Smartphone className="w-5 h-5 text-emerald-400" />
+              <Smartphone className="w-5 h-5 text-purple-400" />
               <h1 className="text-base sm:text-lg font-bold text-slate-100">
                 Android APK Development & Build Center
               </h1>
@@ -191,7 +191,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               id="run-diagnostics-btn"
               onClick={handleRunDiagnostics}
               disabled={isRunningAudit}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
             >
               {isRunningAudit ? (
                 <RotateCcw className="w-4 h-4 animate-spin" />
@@ -204,7 +204,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
             <button
               id="export-zip-btn"
               onClick={onDownloadZip}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow transition-colors"
             >
               <Download className="w-4 h-4" />
               <span>Download Project ZIP</span>
@@ -230,7 +230,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
             <div className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
               UI Framework
             </div>
-            <div className="text-sm font-bold text-emerald-400 font-mono">
+            <div className="text-sm font-bold text-purple-400 font-mono">
               {composeLabel}
             </div>
             <div className="text-[11px] text-slate-500">
@@ -242,7 +242,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
             <div className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
               Declared Permissions
             </div>
-            <div className="text-sm font-bold text-indigo-400 font-mono">
+            <div className="text-sm font-bold text-purple-400 font-mono">
               {permissions.length} Permissions
             </div>
             <div className="text-[11px] text-slate-500 truncate">
@@ -255,19 +255,19 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
         <div className="rounded-xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl">
           <div className="h-10 px-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400">
             <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-emerald-400" />
+              <Terminal className="w-4 h-4 text-purple-400" />
               <span className="font-mono font-semibold text-slate-200">
                 Android Diagnostic Console
               </span>
             </div>
             <div className="flex items-center gap-2">
               {auditPassed === true && (
-                <span className="flex items-center gap-1 text-emerald-400 font-mono text-[11px]">
+                <span className="flex items-center gap-1 text-purple-400 font-mono text-[11px]">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Manifest & Gradle Verified
                 </span>
               )}
               {auditPassed === false && (
-                <span className="flex items-center gap-1 text-rose-400 font-mono text-[11px]">
+                <span className="flex items-center gap-1 text-purple-400 font-mono text-[11px]">
                   <AlertTriangle className="w-3.5 h-3.5" /> Issues Detected
                 </span>
               )}
@@ -281,13 +281,13 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
                   key={idx}
                   className={
                     log.includes('SUCCESS')
-                      ? 'text-emerald-400 font-bold'
+                      ? 'text-purple-400 font-bold'
                       : log.includes('FAILED') || log.includes('Error')
-                      ? 'text-rose-400 font-bold'
+                      ? 'text-purple-400 font-bold'
                       : log.includes('Warning')
-                      ? 'text-amber-400'
+                      ? 'text-purple-400'
                       : log.startsWith('[')
-                      ? 'text-indigo-300 font-semibold'
+                      ? 'text-purple-300 font-semibold'
                       : 'text-slate-300'
                   }
                 >
@@ -303,10 +303,10 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
 
           {/* AI Root-Cause Investigation & Triage Banner */}
           {auditLogs.length > 0 && auditLogs.some((l) => l.includes('Error') || l.includes('Warning') || l.includes('FAILED')) && onAskAiToFix && (
-            <div className="p-3.5 bg-indigo-950/40 border-t border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-indigo-200 text-xs">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Static audit flagged notices or warnings. Ask AI Squad to investigate root causes before deciding to apply changes.</span>
+            <div className="p-3.5 bg-purple-950/40 border-t border-purple-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-purple-200 text-xs">
+                <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+                <span>Static audit flagged notices or warnings. Ask the AI Assistant to investigate root causes before deciding to apply changes.</span>
               </div>
               <button
                 type="button"
@@ -316,10 +316,10 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
                     .join('\n');
                   onAskAiToFix(issues);
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow transition-colors shrink-0"
+                className="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow transition-colors shrink-0"
               >
-                <Wrench className="w-3.5 h-3.5 text-amber-300" />
-                <span>Ask AI Squad to Triage & Investigate</span>
+                <Wrench className="w-3.5 h-3.5 text-purple-300" />
+                <span>Ask AI Assistant to Triage &amp; Investigate</span>
               </button>
             </div>
           )}
@@ -328,7 +328,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
         {/* Real CLI Build Commands */}
         <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-5 space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
-            <Layers className="w-4 h-4 text-indigo-400" />
+            <Layers className="w-4 h-4 text-purple-400" />
             <span>How to compile this APK binary on your machine or phone:</span>
           </h3>
 
@@ -338,23 +338,23 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
                 <span className="text-xs font-semibold text-slate-200">On PC / Mac / Linux Terminal</span>
                 <button
                   onClick={() => handleCopy(`${gradleCmd} assembleDebug`, 'cmd-pc')}
-                  className="flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300"
+                  className="flex items-center gap-1 text-[11px] text-purple-400 hover:text-purple-300"
                 >
-                  {copiedCmd === 'cmd-pc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedCmd === 'cmd-pc' ? <Check className="w-3.5 h-3.5 text-purple-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedCmd === 'cmd-pc' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
               <p className="text-[11px] text-slate-400">
                 Extract downloaded ZIP and run in project root directory:
               </p>
-              <code className="block p-2 rounded bg-black font-mono text-emerald-400 text-xs select-all break-all">
+              <code className="block p-2 rounded bg-black font-mono text-purple-400 text-xs select-all break-all">
                 {gradleCmd} assembleDebug
               </code>
               <p className="text-[10px] text-slate-500">
                 Output APK path: <code>app/build/outputs/apk/debug/app-debug.apk</code>
               </p>
               {!hasGradleWrapper && (
-                <p className="text-[10px] text-amber-500/90">
+                <p className="text-[10px] text-purple-500/90">
                   No wrapper in this project — install Gradle first, or run <code>gradle wrapper</code> to generate <code>./gradlew</code>.
                 </p>
               )}
@@ -365,16 +365,16 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
                 <span className="text-xs font-semibold text-slate-200">Direct USB Install to Phone</span>
                 <button
                   onClick={() => handleCopy(`${gradleCmd} installDebug`, 'cmd-phone')}
-                  className="flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300"
+                  className="flex items-center gap-1 text-[11px] text-purple-400 hover:text-purple-300"
                 >
-                  {copiedCmd === 'cmd-phone' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedCmd === 'cmd-phone' ? <Check className="w-3.5 h-3.5 text-purple-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedCmd === 'cmd-phone' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
               <p className="text-[11px] text-slate-400">
                 Connect Android phone with USB Debugging enabled:
               </p>
-              <code className="block p-2 rounded bg-black font-mono text-emerald-400 text-xs select-all break-all">
+              <code className="block p-2 rounded bg-black font-mono text-purple-400 text-xs select-all break-all">
                 {gradleCmd} installDebug
               </code>
               <p className="text-[10px] text-slate-500">

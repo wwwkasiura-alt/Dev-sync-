@@ -191,9 +191,9 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
           <button
             type="button"
             onClick={onToggleOpen}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-indigo-300 transition-colors"
+            className="flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-purple-300 transition-colors"
           >
-            <Terminal className="w-3.5 h-3.5 text-indigo-400" />
+            <Terminal className="w-3.5 h-3.5 text-purple-400" />
             <span className="hidden xs:inline font-mono">EXECUTION CONSOLE</span>
           </button>
 
@@ -229,8 +229,8 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                   onClick={() => setActiveTab('preview')}
                   className={`px-2 py-0.5 rounded text-[11px] font-medium flex items-center gap-1 transition-colors ${
                     activeTab === 'preview'
-                      ? 'bg-indigo-900/70 text-indigo-200 font-semibold border border-indigo-700/50'
-                      : 'text-slate-400 hover:text-indigo-300'
+                      ? 'bg-purple-900/70 text-purple-200 font-semibold border border-purple-700/50'
+                      : 'text-slate-400 hover:text-purple-300'
                   }`}
                 >
                   <Eye className="w-3 h-3" /> Live Preview
@@ -250,7 +250,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                 <select
                   value={selectedLanguage}
                   onChange={(e) => setSelectedLanguage(e.target.value)}
-                  className="max-w-[92px] rounded border border-slate-800 bg-slate-950 px-1 py-0.5 font-mono text-[10px] text-slate-200 focus:border-indigo-500 focus:outline-none sm:max-w-none sm:px-2 sm:text-xs"
+                  className="max-w-[92px] rounded border border-slate-800 bg-slate-950 px-1 py-0.5 font-mono text-[10px] text-slate-200 focus:border-purple-500 focus:outline-none sm:max-w-none sm:px-2 sm:text-xs"
                 >
                   <option value="python">Python (python3)</option>
                   <option value="typescript">TypeScript (tsx)</option>
@@ -274,7 +274,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                   title="View Universal Multi-Language Capability Matrix & Run Diagnostics"
                   className="hidden md:flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-medium border border-slate-700/60 transition-colors"
                 >
-                  <Zap className="w-3 h-3 text-amber-400" />
+                  <Zap className="w-3 h-3 text-purple-400" />
                   <span>Matrix</span>
                 </button>
               )}
@@ -288,8 +288,8 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
             disabled={isRunning || !currentCode.trim()}
             className={`flex items-center gap-1.5 rounded px-2 py-1 text-[11px] font-bold shadow-md transition-all sm:px-3 sm:text-xs ${
               isRunning
-                ? 'bg-indigo-600/60 text-white cursor-wait'
-                : 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95'
+                ? 'bg-purple-600/60 text-white cursor-wait'
+                : 'bg-purple-600 hover:bg-purple-500 text-white active:scale-95'
             }`}
           >
             {isRunning ? (
@@ -340,13 +340,13 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
                   {lastResult.status === 'success' ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-400" />
                   ) : (
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+                    <AlertCircle className="w-3.5 h-3.5 text-purple-400" />
                   )}
                   <span
                     className={
-                      lastResult.status === 'success' ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'
+                      lastResult.status === 'success' ? 'text-purple-400 font-semibold' : 'text-slate-300 font-semibold'
                     }
                   >
                     Exit Code: {lastResult.exitCode}
@@ -369,7 +369,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                 className="flex items-center gap-1 hover:text-slate-200 text-slate-400"
                 title="Copy Terminal Output"
               >
-                {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                {copied ? <Check className="w-3 h-3 text-purple-400" /> : <Copy className="w-3 h-3" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
@@ -379,7 +379,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
           {activeTab === 'terminal' && (
             <div className="flex-1 p-3 overflow-y-auto text-slate-200 font-mono space-y-2 select-text">
               {isRunning ? (
-                <div className="flex items-center gap-2 text-indigo-400 py-4">
+                <div className="flex items-center gap-2 text-purple-400 py-4">
                   <RotateCcw className="w-4 h-4 animate-spin" />
                   <span>Executing {selectedLanguage} script in universal sandbox...</span>
                 </div>
@@ -389,7 +389,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                     <Terminal className="w-8 h-8" />
                   </div>
                   <p className="text-xs">
-                    Ready to execute. Click <strong className="text-emerald-400">Run Code</strong> (or press <kbd className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px]">Ctrl+Enter</kbd>) to compile and run.
+                    Ready to execute. Click <strong className="text-purple-400">Run Code</strong> (or press <kbd className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px]">Ctrl+Enter</kbd>) to compile and run.
                   </p>
                   <p className="text-[11px] text-slate-600">
                     Supports Python 3 🐍, Node/JS 🟨, TypeScript 🔷, SQL 🗄️, Bash 🐚, C/C++ ⚙️, Java ☕, Rust 🦀, Go 🐹, HTML 🌐
@@ -399,14 +399,14 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                 <>
                   {/* Standard Output */}
                   {lastResult.stdout && (
-                    <pre className="text-emerald-300 whitespace-pre-wrap leading-relaxed font-mono">
+                    <pre className="text-purple-300 whitespace-pre-wrap leading-relaxed font-mono">
                       {lastResult.stdout}
                     </pre>
                   )}
 
                   {/* Standard Error */}
                   {lastResult.stderr && (
-                    <div className="p-2 rounded bg-rose-950/40 border border-rose-900/50 text-rose-300 whitespace-pre-wrap leading-relaxed">
+                    <div className="p-2 rounded bg-purple-950/40 border border-purple-900/50 text-purple-300 whitespace-pre-wrap leading-relaxed">
                       {lastResult.stderr}
                     </div>
                   )}
@@ -432,7 +432,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
                 value={stdinInput}
                 onChange={(e) => setStdinInput(e.target.value)}
                 placeholder="Enter input lines to pass to your program..."
-                className="flex-1 w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-slate-100 font-mono text-xs focus:outline-none focus:border-indigo-500 resize-none"
+                className="flex-1 w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-slate-100 font-mono text-xs focus:outline-none focus:border-purple-500 resize-none"
               />
             </div>
           )}

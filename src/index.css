@@ -8,15 +8,15 @@
 
 @layer base {
   html {
-    background: #020617;
+    background: #000000;
     color-scheme: dark;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
-    background: #020617;
-    color: #e2e8f0;
+    background: #000000;
+    color: #ffffff;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -36,13 +36,13 @@
   }
 
   ::selection {
-    background: rgba(99, 102, 241, 0.35);
+    background: rgba(168, 85, 247, 0.35);
     color: #fff;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #334155 #020617;
+    scrollbar-color: #27272a #000000;
   }
 
   *::-webkit-scrollbar {
@@ -51,34 +51,34 @@
   }
 
   *::-webkit-scrollbar-track {
-    background: #020617;
+    background: #000000;
   }
 
   *::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: #27272a;
     border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: #475569;
+    background: #3f3f46;
   }
 }
 
 @layer utilities {
   .industrial-grid {
     background-image:
-      linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+      linear-gradient(to right, rgba(161, 161, 170, 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(161, 161, 170, 0.07) 1px, transparent 1px);
     background-size: 44px 44px;
     mask-image: linear-gradient(to bottom, black 0%, transparent 88%);
   }
 
   .industrial-panel {
-    background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.92));
-    border: 1px solid rgba(51, 65, 85, 0.7);
+    background: linear-gradient(145deg, rgba(10, 10, 12, 0.88), rgba(0, 0, 0, 0.92));
+    border: 1px solid rgba(63, 63, 70, 0.7);
     box-shadow:
-      0 1px 0 rgba(148, 163, 184, 0.06) inset,
-      0 18px 45px rgba(2, 6, 23, 0.45);
+      0 1px 0 rgba(161, 161, 170, 0.06) inset,
+      0 18px 45px rgba(0, 0, 0, 0.45);
   }
 
   .safe-top {

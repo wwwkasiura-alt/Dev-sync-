@@ -69,15 +69,15 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
 
               <ul className="space-y-2 text-xs text-slate-300">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>Browse public & private GitHub repositories</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>Push AI-generated code edits back to GitHub commits</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>Copy ready-to-run Git CLI commands</span>
                 </li>
               </ul>
@@ -97,10 +97,10 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
           <div className="relative group rounded-2xl bg-gradient-to-b from-slate-900 to-black border border-purple-500/20 p-6 flex flex-col justify-between hover:border-purple-500/50 transition-all shadow-xl">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
                   <Smartphone className="w-6 h-6" />
                 </div>
-                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/40">
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-800/40">
                   Android & Web
                 </span>
               </div>
@@ -116,15 +116,15 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
 
               <ul className="space-y-2 text-xs text-slate-300">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>Android APK (Jetpack Compose, Kotlin, Gradle, Manifest)</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>Full-stack Web Application architecture</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>Ready for AI assistant & mobile bridges</span>
                 </li>
               </ul>
@@ -133,7 +133,7 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
             <div className="mt-6 flex flex-col sm:flex-row gap-2">
               <button
                 onClick={onOpenNewProject}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-all group-hover:shadow-emerald-500/25"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-all group-hover:shadow-purple-500/25"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create New Project</span>
@@ -144,7 +144,7 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
                 title="1-click clean Android starter"
                 className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-purple-500/20 transition-colors"
               >
-                <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                <Smartphone className="w-3.5 h-3.5 text-purple-400" />
                 <span>Clean Android Starter</span>
               </button>
             </div>
@@ -159,15 +159,15 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
             <span>AI Assistant (BYOK)</span>
           </div>
           <div className="flex items-center gap-2">
-            <Share2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Share2 className="w-4 h-4 text-purple-400 shrink-0" />
             <span>Mobile AI Web Bridge</span>
           </div>
           <div className="flex items-center gap-2">
-            <Download className="w-4 h-4 text-amber-400 shrink-0" />
+            <Download className="w-4 h-4 text-purple-400 shrink-0" />
             <span>1-Click APK ZIP Export</span>
           </div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
             <span>Git Version History</span>
           </div>
         </div>

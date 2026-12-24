@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import { executeCode, runLanguageCapabilityMatrix } from './server/executionEngine.js';
@@ -8,6 +9,8 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+
+app.set('trust proxy', 1);
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
@@ -18,6 +21,41 @@ const sharedProjectsStore: Record<string, any> = {};
 
 // Share code store for repository sharing (shareCode -> { projectId, project, createdAt, expiresAt })
 const projectShareStore: Record<string, { projectId: string; project: any; createdAt: number; expiresAt: number }> = {};
+const SHARE_STORE_DIR = path.join(process.cwd(), '.data');
+const SHARE_STORE_FILE = path.join(SHARE_STORE_DIR, 'share-store.json');
+
+function loadProjectShareStore() {
+  try {
+    if (!fs.existsSync(SHARE_STORE_FILE)) return;
+    const parsed = JSON.parse(fs.readFileSync(SHARE_STORE_FILE, 'utf-8'));
+    if (!parsed || typeof parsed !== 'object') return;
+    const now = Date.now();
+    for (const [code, entry] of Object.entries<any>(parsed)) {
+      if (entry?.project && typeof entry.expiresAt === 'number' && entry.expiresAt > now) {
+        projectShareStore[code.toUpperCase()] = entry;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load share store:', err);
+  }
+}
+
+function persistProjectShareStore() {
+  try {
+    fs.mkdirSync(SHARE_STORE_DIR, { recursive: true });
+    const now = Date.now();
+    const valid: typeof projectShareStore = {};
+    for (const [code, entry] of Object.entries(projectShareStore)) {
+      if (entry.expiresAt > now) valid[code] = entry;
+      else delete projectShareStore[code];
+    }
+    fs.writeFileSync(SHARE_STORE_FILE, JSON.stringify(valid), { encoding: 'utf-8', mode: 0o600 });
+  } catch (err) {
+    console.warn('Could not persist share store:', err);
+  }
+}
+
+loadProjectShareStore();
 
 function generateShareCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No confusing chars
@@ -26,6 +64,10 @@ function generateShareCode(): string {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
   return code;
+}
+
+function normalizeShareCode(value: unknown): string {
+  return String(value || '').trim().toUpperCase();
 }
 
 type AiRequestConfig = {
@@ -1168,40 +1210,61 @@ app.get('/api/projects/:id', (req, res) => {
 
 // Repository Share Code Endpoints
 app.post('/api/projects/share', (req, res) => {
-  const { projectId, expiresInHours = 168 } = req.body; // Default 7 days
+  const { projectId, expiresInHours = 168, project: providedProject } = req.body || {}; // Default 7 days
   if (!projectId) {
     res.status(400).json({ error: 'Project ID is required' });
     return;
   }
-  const project = sharedProjectsStore[projectId];
-  if (!project) {
+  const sourceProject =
+    sharedProjectsStore[projectId] ||
+    (providedProject && typeof providedProject === 'object' && providedProject.id === projectId
+      ? providedProject
+      : null);
+  if (!sourceProject) {
     res.status(404).json({ error: 'Project not found. Sync the project first.' });
     return;
   }
+  if (providedProject && providedProject.id === projectId) {
+    sharedProjectsStore[projectId] = providedProject;
+    sharedProjectsStore['latest'] = providedProject;
+  }
 
-  const shareCode = generateShareCode();
+  const safeHours = Math.min(Math.max(Number(expiresInHours) || 168, 1), 168);
+  let shareCode = generateShareCode();
+  while (projectShareStore[shareCode]) {
+    shareCode = generateShareCode();
+  }
   const now = Date.now();
-  const expiresAt = now + expiresInHours * 60 * 60 * 1000;
+  const expiresAt = now + safeHours * 60 * 60 * 1000;
 
+  // Only one active share code per repository: generating a new code invalidates the old one
+  for (const [existingCode, entry] of Object.entries(projectShareStore)) {
+    if (entry.projectId === projectId) delete projectShareStore[existingCode];
+  }
+
+  const { shareCode: _ignoredShareCode, ...projectSnapshot } = sourceProject as Record<string, any>;
   projectShareStore[shareCode] = {
     projectId,
-    project: { ...project, shareCode },
+    project: projectSnapshot,
     createdAt: now,
     expiresAt,
   };
+  persistProjectShareStore();
 
+  const forwardedProto = (req.get('x-forwarded-proto') || '').split(',')[0].trim();
+  const protocol = forwardedProto || req.protocol;
   res.json({
     success: true,
     shareCode,
-    shareUrl: `${req.protocol}://${req.get('host')}/import/${shareCode}`,
+    shareUrl: `${protocol}://${req.get('host')}/import/${shareCode}`,
     expiresAt,
-    expiresInHours,
+    expiresInHours: safeHours,
   });
 });
 
 app.get('/api/projects/share/:shareCode', (req, res) => {
-  const { shareCode } = req.params;
-  const shareData = projectShareStore[shareCode?.toUpperCase()];
+  const code = normalizeShareCode(req.params.shareCode);
+  const shareData = projectShareStore[code];
 
   if (!shareData) {
     res.status(404).json({ error: 'Invalid or expired share code' });
@@ -1209,7 +1272,8 @@ app.get('/api/projects/share/:shareCode', (req, res) => {
   }
 
   if (Date.now() > shareData.expiresAt) {
-    delete projectShareStore[shareCode];
+    delete projectShareStore[code];
+    persistProjectShareStore();
     res.status(410).json({ error: 'Share code has expired' });
     return;
   }
@@ -1217,27 +1281,28 @@ app.get('/api/projects/share/:shareCode', (req, res) => {
   res.json({
     success: true,
     project: shareData.project,
-    shareCode,
+    shareCode: code,
     createdAt: shareData.createdAt,
     expiresAt: shareData.expiresAt,
   });
 });
 
 app.post('/api/projects/import-share', (req, res) => {
-  const { shareCode } = req.body;
-  if (!shareCode) {
+  const code = normalizeShareCode(req.body?.shareCode);
+  if (!code) {
     res.status(400).json({ error: 'Share code is required' });
     return;
   }
 
-  const shareData = projectShareStore[shareCode.toUpperCase()];
+  const shareData = projectShareStore[code];
   if (!shareData) {
     res.status(404).json({ error: 'Invalid or expired share code' });
     return;
   }
 
   if (Date.now() > shareData.expiresAt) {
-    delete projectShareStore[shareCode];
+    delete projectShareStore[code];
+    persistProjectShareStore();
     res.status(410).json({ error: 'Share code has expired' });
     return;
   }
@@ -1246,7 +1311,7 @@ app.post('/api/projects/import-share', (req, res) => {
   res.json({
     success: true,
     project: shareData.project,
-    shareCode,
+    shareCode: code,
   });
 });
 

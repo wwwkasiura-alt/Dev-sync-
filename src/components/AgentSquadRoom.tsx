@@ -1,23 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Send, 
-  Bot, 
-  Brain, 
-  Sparkles, 
-  Check, 
-  RotateCcw, 
-  Terminal, 
+import {
+  Brain,
+  Check,
+  RotateCcw,
+  Terminal,
   Users,
-  MessageSquare,
   CornerDownLeft,
   ChevronRight,
   Zap,
   Files,
   FilePlus,
   FileEdit,
-  Play,
-  CheckCircle2,
-  AlertCircle
+  Play
 } from 'lucide-react';
 import { AgentChatMessage, AgentRole, CodePatch, Project, ExecutionResult, AgentInfo } from '../types';
 
@@ -213,10 +207,10 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
             className={`flex items-center gap-2 rounded-md border px-2 py-1 text-[11px] transition ${
               aiConfigured
                 ? 'border-purple-700/50 bg-purple-950/40 text-purple-200'
-                : 'border-amber-700/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40'
+                : 'border-purple-700/50 bg-purple-950/30 text-purple-200 hover:bg-purple-900/40'
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${aiConfigured ? 'bg-purple-400 animate-pulse' : 'bg-amber-400'}`} />
+            <span className={`h-2 w-2 rounded-full ${aiConfigured ? 'bg-purple-400 animate-pulse' : 'bg-slate-500'}`} />
             <span>{aiConfigured ? 'BYOK AI Connected' : 'Add API Key'}</span>
           </button>
         </div>
@@ -301,9 +295,9 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
                               <div className="flex items-center justify-between">
                                 <span className="flex items-center gap-1.5 text-slate-200 text-xs font-semibold">
                                   {patch.action === 'create' ? (
-                                    <FilePlus className="w-3.5 h-3.5 text-emerald-400" />
+                                    <FilePlus className="w-3.5 h-3.5 text-purple-400" />
                                   ) : (
-                                    <FileEdit className="w-3.5 h-3.5 text-sky-400" />
+                                    <FileEdit className="w-3.5 h-3.5 text-purple-400" />
                                   )}
                                   <span>{patch.filePath}</span>
                                 </span>
@@ -316,7 +310,7 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
                                 {patch.summary}
                               </p>
 
-                              <pre className="p-2 rounded bg-black/70 overflow-x-auto text-[10px] text-emerald-300 max-h-36 whitespace-pre border border-slate-800/60">
+                              <pre className="p-2 rounded bg-black/70 overflow-x-auto text-[10px] text-purple-300 max-h-36 whitespace-pre border border-slate-800/60">
                                 <code>{patch.newContent.slice(0, 300)}{patch.newContent.length > 300 ? '\n// ... [remaining code]' : ''}</code>
                               </pre>
 
@@ -342,7 +336,7 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
                                           </>
                                         ) : (
                                           <>
-                                            <Play className="w-3 h-3 fill-current text-emerald-400" />
+                                            <Play className="w-3 h-3 fill-current text-purple-400" />
                                             <span>Run & Test Code</span>
                                           </>
                                         )}
@@ -354,7 +348,7 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
                                           onClick={() => onApplyPatch(patch)}
                                           className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-semibold flex items-center gap-1 border border-slate-700"
                                         >
-                                          <Check className="w-3 h-3 text-emerald-400" /> Apply this file only
+                                          <Check className="w-3 h-3 text-purple-400" /> Apply this file only
                                         </button>
                                       )}
                                     </div>
@@ -362,21 +356,21 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
                                     {execRes && (
                                       <div className="mt-2 p-2 rounded-lg bg-black/90 border border-slate-800 text-[10px] space-y-1">
                                         <div className="flex items-center justify-between text-slate-400 border-b border-slate-900 pb-1">
-                                          <span className="flex items-center gap-1 text-emerald-400 font-semibold">
+                                          <span className="flex items-center gap-1 text-purple-400 font-semibold">
                                             <Terminal className="w-3 h-3" />
                                             <span>Execution Result ({execRes.executionTimeMs}ms)</span>
                                           </span>
-                                          <span className={execRes.exitCode === 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                                          <span className={execRes.exitCode === 0 ? 'text-purple-400' : 'text-slate-300'}>
                                             Exit: {execRes.exitCode}
                                           </span>
                                         </div>
                                         {execRes.stdout && (
-                                          <pre className="text-emerald-300 whitespace-pre-wrap max-h-24 overflow-y-auto">
+                                          <pre className="text-purple-300 whitespace-pre-wrap max-h-24 overflow-y-auto">
                                             <code>{execRes.stdout}</code>
                                           </pre>
                                         )}
                                         {execRes.stderr && (
-                                          <pre className="text-rose-300 whitespace-pre-wrap max-h-24 overflow-y-auto">
+                                          <pre className="text-purple-300 whitespace-pre-wrap max-h-24 overflow-y-auto">
                                             <code>{execRes.stderr}</code>
                                           </pre>
                                         )}
@@ -397,14 +391,14 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
 
                           <div>
                             {msg.appliedStatus === 'applied' ? (
-                              <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                              <span className="text-xs text-purple-400 font-semibold flex items-center gap-1">
                                 <Check className="w-4 h-4" /> Applied to Project
                               </span>
                             ) : isMultiple && onApplyMultiplePatches ? (
                               <button
                                 type="button"
                                 onClick={() => onApplyMultiplePatches(patches)}
-                                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg transition-colors"
+                                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow-lg transition-colors"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 Apply All {patches.length} Files to Project
@@ -413,7 +407,7 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onApplyPatch(patches[0])}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow transition-colors"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow transition-colors"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 Apply Code to Project
