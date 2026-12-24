@@ -13,6 +13,7 @@ import {
   Zap,
   Settings2,
   Brain,
+  BookOpen,
 } from 'lucide-react';
 import { Project, GitHubUser } from '../types';
 
@@ -27,6 +28,7 @@ interface HeaderProps {
   onDownloadZip: () => void;
   onOpenGitHubModal: () => void;
   onOpenMatrixModal?: () => void;
+  onOpenLibrary: () => void;
   onOpenSettings: () => void;
   aiConfigured: boolean;
   pendingSubmissionsCount: number;
@@ -44,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   onDownloadZip,
   onOpenGitHubModal,
   onOpenMatrixModal,
+  onOpenLibrary,
   onOpenSettings,
   aiConfigured,
   pendingSubmissionsCount,
@@ -187,6 +190,17 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="hidden lg:inline">Matrix</span>
               </button>
             )}
+
+            <button
+              id="library-browser-btn"
+              onClick={onOpenLibrary}
+              aria-label="Open repository library"
+              title="Browse repositories like GitHub"
+              className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-slate-800"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-purple-400" />
+              <span className="hidden lg:inline">Library</span>
+            </button>
 
               <button
                 onClick={onOpenSettings}

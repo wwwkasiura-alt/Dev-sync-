@@ -21,6 +21,8 @@ import {
 import { Project, ProjectFile } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { ExecutionConsole } from './ExecutionConsole';
+import { FileTree } from './FileTree';
+import { CodeView } from './ui/CodeView';
 
 interface CodeWorkspaceProps {
   project: Project;
@@ -98,11 +100,6 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     }
   };
 
-  const filteredFiles = project.files.filter((f) =>
-    f.path.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    f.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
   const getFileIcon = (fileName: string) => {
     if (fileName.endsWith('.kt') || fileName.endsWith('.java')) {
       return <FileCode className="w-3.5 h-3.5 text-purple-400 shrink-0" />;
@@ -171,44 +168,18 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* File List */}
-        <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 bg-slate-950/40">
-          {filteredFiles.map((file) => {
-            const isSelected = activeFile?.id === file.id;
-            return (
-              <div
-                key={file.id}
-                onClick={() => {
-                  onSelectFile(file);
-                  setShowMobileFiles(false);
-                }}
-                className={`group flex items-center justify-between px-2 py-1.5 rounded cursor-pointer text-[11px] sm:text-xs transition-colors ${
-                  isSelected
-                    ? 'bg-purple-600/25 text-purple-300 font-medium border border-purple-500/40'
-                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 min-w-0 truncate">
-                  {getFileIcon(file.name)}
-                  <span className="truncate">{file.path}</span>
-                </div>
-                {project.files.length > 1 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm(`Are you sure you want to delete ${file.name}?`)) {
-                        onDeleteFile(file.id);
-                      }
-                    }}
-                    title="Delete file"
-                    className="p-0.5 text-slate-500 opacity-100 transition-opacity hover:text-purple-400 sm:opacity-0 sm:group-hover:opacity-100"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
+        {/* File Tree */}
+        <div className="flex-1 overflow-y-auto p-1.5 bg-slate-950/40">
+          <FileTree
+            files={project.files}
+            activeFileId={activeFile?.id}
+            onSelectFile={(file) => {
+              onSelectFile(file);
+              setShowMobileFiles(false);
+            }}
+            onDeleteFile={onDeleteFile}
+            searchQuery={searchQuery}
+          />
         </div>
 
         {/* Sidebar Footer Details */}
@@ -361,23 +332,11 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                   spellCheck={false}
                 />
               ) : (
-                <div className="flex-1 overflow-y-auto overflow-x-hidden flex select-text bg-slate-950 touch-pan-y">
-                  {/* Ultra Compact Line Numbers Gutter */}
-                  <div className="w-7 sm:w-10 py-2 sm:py-3 select-none bg-slate-900/50 text-slate-500 text-right pr-1 sm:pr-2 font-mono border-r border-slate-800/80 shrink-0">
-                    {Array.from({ length: lineCount }).map((_, i) => (
-                      <div key={i} className="leading-5 sm:leading-6 text-[9px] sm:text-[10px]">
-                        {i + 1}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Horizontally Scrollable Code Text Container */}
-                  <div className="flex-1 overflow-x-auto">
-                    <pre className="p-2 sm:p-3 text-slate-200 font-mono text-[10px] sm:text-xs leading-5 sm:leading-6 whitespace-pre min-w-max">
-                      <code>{activeFile.content}</code>
-                    </pre>
-                  </div>
-                </div>
+                <CodeView
+                  code={activeFile.content}
+                  language={activeFile.language}
+                  filePath={activeFile.path}
+                />
               )}
             </div>
 

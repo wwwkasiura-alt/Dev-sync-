@@ -11,6 +11,7 @@ const MobileAIBridge = lazy(() => import('./components/MobileAIBridge').then((m)
 const ApkBuildConsole = lazy(() => import('./components/ApkBuildConsole').then((m) => ({ default: m.ApkBuildConsole })));
 const GitHubSyncCenter = lazy(() => import('./components/GitHubSyncCenter').then((m) => ({ default: m.GitHubSyncCenter })));
 const LanguageMatrixModal = lazy(() => import('./components/LanguageMatrixModal').then((m) => ({ default: m.LanguageMatrixModal })));
+const LibraryBrowser = lazy(() => import('./components/LibraryBrowser').then((m) => ({ default: m.LibraryBrowser })));
 import { ImmersiveBackground } from './components/ImmersiveBackground';
 import { Project, ProjectFile, AgentChatMessage, GuestSubmission, AgentRole, GitHubUser, CodePatch, AgentInfo } from './types';
 import { exportProjectAsZip } from './utils/zipExport';
@@ -77,6 +78,7 @@ export default function App() {
   const [isGitHubModalOpen, setIsGitHubModalOpen] = useState(false);
   const [isMatrixModalOpen, setIsMatrixModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => getAiConfig());
   const [hasHydratedStorage, setHasHydratedStorage] = useState(false);
   const [importNotice, setImportNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -1068,6 +1070,7 @@ Please investigate carefully with the squad:
         onDownloadZip={handleDownloadZip}
         onOpenGitHubModal={() => setIsGitHubModalOpen(true)}
         onOpenMatrixModal={() => setIsMatrixModalOpen(true)}
+        onOpenLibrary={() => setIsLibraryOpen(true)}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
         aiConfigured={Boolean(aiConfig.apiKey)}
         pendingSubmissionsCount={projectSubmissions.length}
@@ -1195,6 +1198,19 @@ Please investigate carefully with the squad:
         activeProject={activeProject}
         onImportProject={importSharedProject}
       />
+
+      <React.Suspense fallback={null}>
+        <LibraryBrowser
+          isOpen={isLibraryOpen}
+          onClose={() => setIsLibraryOpen(false)}
+          projects={projects}
+          activeProjectId={activeProject?.id}
+          onOpenInWorkspace={(project) => {
+            handleSelectProject(project);
+            setIsLibraryOpen(false);
+          }}
+        />
+      </React.Suspense>
       </div>
     </div>
   );
