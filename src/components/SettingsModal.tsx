@@ -19,7 +19,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onSaved?: (config: AiConfig) => void;
   activeProject?: Project | null;
-  onImportProject?: (project: Project) => 'imported' | 'existing';
+  onImportProject?: (project: Project, mode?: 'auto' | 'copy') => 'imported' | 'existing';
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved, activeProject, onImportProject }) => {
@@ -40,6 +40,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const [shareLoading, setShareLoading] = useState(false);
   const [importShareCode, setImportShareCode] = useState('');
   const [importLoading, setImportLoading] = useState(false);
+  const [pendingShareProject, setPendingShareProject] = useState<Project | null>(null);
   const [importStatus, setImportStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message: string }>({
     type: 'idle',
     message: '',
@@ -56,6 +57,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       setShareUrl('');
       setShareExpiresAt(null);
       setImportShareCode('');
+      setPendingShareProject(null);
       setImportStatus({ type: 'idle', message: '' });
     }
   }, [isOpen]);
@@ -129,6 +131,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     }
   };
 
+  const handleRevokeShare = async () => {
+    if (!shareCode) return;
+    setShareLoading(true);
+    setStatus({ type: 'idle', message: '' });
+    try {
+      const res = await fetch(`/api/projects/share/${shareCode}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to revoke share code');
+      setShareCode('');
+      setShareUrl('');
+      setShareExpiresAt(null);
+      setStatus({ type: 'success', message: 'Share code revoked. The link no longer works.' });
+    } catch (err: any) {
+      setStatus({ type: 'error', message: err.message });
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
   const handleCopyShareCode = async () => {
     if (!shareCode) return;
     const copied = await copyToClipboard(shareCode);
@@ -168,22 +189,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Import failed');
 
-      const result = onImportProject
-        ? onImportProject(data.project)
-        : (window.dispatchEvent(new CustomEvent('import-shared-project', { detail: data.project })), 'imported');
-      setImportStatus({
-        type: 'success',
-        message:
-          result === 'existing'
-            ? 'Repository already in your workspace — opened it instead.'
-            : 'Repository imported successfully! Opening it now.',
-      });
-      setImportShareCode('');
+      if (onImportProject) {
+        const result = onImportProject(data.project, 'auto');
+        if (result === 'existing') {
+          setPendingShareProject(data.project);
+          setImportStatus({ type: 'idle', message: '' });
+        } else {
+          setImportStatus({ type: 'success', message: 'Repository imported successfully! Opening it now.' });
+          setImportShareCode('');
+        }
+      } else {
+        window.dispatchEvent(new CustomEvent('import-shared-project', { detail: data.project }));
+        setImportStatus({ type: 'success', message: 'Repository imported successfully! Opening it now.' });
+        setImportShareCode('');
+      }
     } catch (err: any) {
       setImportStatus({ type: 'error', message: err.message });
     } finally {
       setImportLoading(false);
     }
+  };
+
+  const handleOpenExistingShare = () => {
+    if (pendingShareProject && onImportProject) onImportProject(pendingShareProject, 'auto');
+    setImportStatus({ type: 'success', message: 'Opened the existing repository in your workspace.' });
+    setPendingShareProject(null);
+    setImportShareCode('');
+  };
+
+  const handleImportAsCopy = () => {
+    if (pendingShareProject && onImportProject) onImportProject(pendingShareProject, 'copy');
+    setImportStatus({ type: 'success', message: 'Imported a separate copy into your workspace.' });
+    setPendingShareProject(null);
+    setImportShareCode('');
   };
 
   const formatTime = (ts: number) => {
@@ -421,7 +459,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-2 border-t border-purple-500/20">
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-purple-500/20">
                       <button
                         type="button"
                         onClick={handleGenerateShare}
@@ -430,6 +468,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                       >
                         {shareLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
                         Generate New Code
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRevokeShare}
+                        disabled={shareLoading}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800/50 text-xs text-slate-200 hover:bg-purple-600 border border-purple-500/40 disabled:opacity-50 transition-colors"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Revoke
                       </button>
                       <span className="text-[10px] text-slate-500 ml-auto">
                         Old code will be invalidated
@@ -483,6 +530,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                 >
                   {importStatus.type === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : importStatus.type === 'error' ? <AlertCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                   <span>{importStatus.message}</span>
+                </div>
+              )}
+              {pendingShareProject && (
+                <div className="space-y-2 rounded-lg border border-purple-500/40 bg-purple-950/30 p-3">
+                  <p className="text-[11px] text-purple-200">
+                    This repository is already in your workspace. Keep your local copy, or import the shared version as a separate copy?
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleOpenExistingShare}
+                      className="px-3 py-1.5 rounded bg-slate-800/60 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 transition-colors"
+                    >
+                      Open existing
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleImportAsCopy}
+                      className="px-3 py-1.5 rounded bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white transition-colors"
+                    >
+                      Import as copy
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { AgentRole, Project } from '../types';
+import { buildAssistantPrompt, extractProviderText, parseAssistantResponse } from './aiPrompt';
 
 export const AI_SETTINGS_KEY = 'codesquad_ai_settings_v1';
 export const E2B_KEY_STORAGE = 'codesquad_e2b_key_v1';
@@ -80,17 +81,91 @@ export interface AgentOrderResult {
   }>;
 }
 
-export async function requestAgentOrder(params: {
-  order: string;
-  targetAgent: 'all' | AgentRole;
-  project: Project;
-  conversationHistory: any[];
-}): Promise<AgentOrderResult> {
-  const config = getAiConfig();
-  if (!config.apiKey) {
-    throw new Error('AI API key missing. Open Settings and add your own key.');
+const DIRECT_TIMEOUT_MS = 45000;
+
+class DirectUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DirectUnavailableError';
+  }
+}
+
+async function requestDirect(
+  config: AiConfig,
+  prompt: string,
+  order: string
+): Promise<AgentOrderResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), DIRECT_TIMEOUT_MS);
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.model,
+        temperature: 0.7,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: prompt },
+          { role: 'user', content: `Execute this direct order now: ${order}` },
+        ],
+      }),
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('AI provider timeout after 45 seconds');
+    }
+    throw new DirectUnavailableError(
+      'Direct browser call to the AI provider was blocked (likely CORS). Using the secure proxy instead.'
+    );
+  } finally {
+    clearTimeout(timeout);
   }
 
+  const upstreamText = await upstream.text();
+  let upstreamData: any = null;
+  try {
+    upstreamData = JSON.parse(upstreamText);
+  } catch {
+    upstreamData = null;
+  }
+
+  if (!upstream.ok) {
+    const providerMessage =
+      upstreamData?.error?.message ||
+      upstreamData?.message ||
+      upstreamText.slice(0, 400) ||
+      'AI provider request failed';
+    throw new Error(`AI provider error (${upstream.status}): ${providerMessage}`);
+  }
+
+  const responseText = extractProviderText(upstreamData);
+  if (!responseText) {
+    throw new Error('AI provider returned an empty response');
+  }
+
+  const parsed = parseAssistantResponse(responseText);
+  if (!parsed) {
+    throw new Error('AI provider did not return valid JSON. Try another model.');
+  }
+  return parsed;
+}
+
+async function requestViaProxy(
+  config: AiConfig,
+  params: {
+    order: string;
+    targetAgent: 'all' | AgentRole;
+    project: Project;
+    conversationHistory: any[];
+  }
+): Promise<AgentOrderResult> {
   const response = await fetch('/api/agents/order', {
     method: 'POST',
     headers: buildHeaders(config),
@@ -115,6 +190,42 @@ export async function requestAgentOrder(params: {
     throw new Error(data?.error || `AI request failed (${response.status})`);
   }
   return data as AgentOrderResult;
+}
+
+export async function requestAgentOrder(params: {
+  order: string;
+  targetAgent: 'all' | AgentRole;
+  project: Project;
+  conversationHistory: any[];
+}): Promise<AgentOrderResult> {
+  const config = getAiConfig();
+  if (!config.apiKey) {
+    throw new Error('AI API key missing. Open Settings and add your own key.');
+  }
+
+  const prompt = buildAssistantPrompt({
+    order: params.order,
+    targetAgent: params.targetAgent,
+    projectContext: {
+      name: params.project.name,
+      type: params.project.type,
+      files: params.project.files.map((file) => ({
+        path: file.path,
+        content: file.content,
+        language: file.language,
+      })),
+    },
+    conversationHistory: params.conversationHistory.slice(-8),
+  });
+
+  try {
+    return await requestDirect(config, prompt, params.order);
+  } catch (err: any) {
+    if (err instanceof DirectUnavailableError) {
+      return requestViaProxy(config, params);
+    }
+    throw err;
+  }
 }
 
 export async function testAiConnection(config: AiConfig): Promise<string> {

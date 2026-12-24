@@ -63,7 +63,7 @@ export const EmptyWorkspace: React.FC<EmptyWorkspaceProps> = ({
                   Import from GitHub
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Connect your GitHub Personal Access Token (PAT) to browse, clone, and import real repositories directly into CodeSquad Hub.
+                  Connect your GitHub Personal Access Token (PAT) to browse, clone, and import real repositories directly into DevSync.
                 </p>
               </div>
 

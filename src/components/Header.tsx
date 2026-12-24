@@ -69,9 +69,9 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <div className="hidden md:block">
                 <span className="block text-sm font-bold leading-tight tracking-tight text-white">
-                  CodeSquad <span className="font-normal text-purple-400">Hub</span>
+                  Dev<span className="text-purple-400">Sync</span>
                 </span>
-                <span className="block text-[10px] leading-tight text-slate-500">Industrial BYOK AI &amp; APK Studio</span>
+                <span className="block text-[10px] leading-tight text-slate-500">BYOK AI &amp; APK Studio</span>
               </div>
             </div>
 

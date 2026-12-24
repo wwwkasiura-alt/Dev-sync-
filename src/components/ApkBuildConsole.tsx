@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Terminal, 
   Play, 
@@ -15,7 +15,10 @@ import {
   Check,
   AlertTriangle,
   Wrench,
-  Bot
+  Bot,
+  Github,
+  Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { Project } from '../types';
 
@@ -58,6 +61,182 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
   const [auditLogs, setAuditLogs] = useState<string[]>([]);
   const [auditPassed, setAuditPassed] = useState<boolean | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+
+  // GitHub Actions real APK build state
+  const [ghToken] = useState(() => {
+    try {
+      return localStorage.getItem('codesquad_github_pat_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [repoOwner, setRepoOwner] = useState(project.githubSync?.owner || '');
+  const [repoName, setRepoName] = useState(project.githubSync?.repo || '');
+  const [repoBranch, setRepoBranch] = useState(project.githubSync?.branch || 'main');
+  const [apkBuildState, setApkBuildState] = useState<
+    'idle' | 'starting' | 'queued' | 'running' | 'success' | 'failed' | 'error'
+  >('idle');
+  const [apkBuildMessage, setApkBuildMessage] = useState('');
+  const [apkRun, setApkRun] = useState<{ runId: number | null; htmlUrl: string | null; conclusion: string | null }>({
+    runId: null,
+    htmlUrl: null,
+    conclusion: null,
+  });
+  const [isDownloadingApk, setIsDownloadingApk] = useState(false);
+  const pollTimerRef = useRef<number | null>(null);
+
+  const resolveGithubToken = () => {
+    if (ghToken.trim()) return ghToken.trim();
+    try {
+      return (localStorage.getItem('codesquad_github_pat_v1') || '').trim();
+    } catch {
+      return '';
+    }
+  };
+
+  const stopPolling = () => {
+    if (pollTimerRef.current) {
+      window.clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  };
+
+  const pollApkStatus = async (token: string, owner: string, repo: string) => {
+    try {
+      const res = await fetch('/api/github/apk-build/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, owner, repo }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        stopPolling();
+        setApkBuildState('error');
+        setApkBuildMessage(data.error || `Status check failed (${res.status})`);
+        return;
+      }
+      setApkRun({
+        runId: data.runId || null,
+        htmlUrl: data.htmlUrl || null,
+        conclusion: data.conclusion || null,
+      });
+      if (data.status === 'queued' || data.status === 'waiting' || data.status === 'pending' || data.status === 'none') {
+        setApkBuildState('queued');
+        setApkBuildMessage('Build is queued on GitHub Actions...');
+      } else if (data.status === 'in_progress') {
+        setApkBuildState('running');
+        setApkBuildMessage('Compiling the Android project on GitHub Actions...');
+      } else if (data.status === 'completed') {
+        stopPolling();
+        if (data.conclusion === 'success') {
+          setApkBuildState('success');
+          setApkBuildMessage('APK build succeeded! Download it below.');
+        } else {
+          setApkBuildState('failed');
+          setApkBuildMessage(
+            `Build finished with status: ${data.conclusion || 'failed'}. Open the run log on GitHub for details.`
+          );
+        }
+      }
+    } catch (err: any) {
+      stopPolling();
+      setApkBuildState('error');
+      setApkBuildMessage(err?.message || 'Could not check build status');
+    }
+  };
+
+  const handleStartApkBuild = async () => {
+    const token = resolveGithubToken();
+    if (!token) {
+      setApkBuildState('error');
+      setApkBuildMessage('No GitHub token found. Connect GitHub in the GitHub Sync panel first.');
+      return;
+    }
+    const owner = repoOwner.trim();
+    const repo = repoName.trim();
+    if (!owner || !repo) {
+      setApkBuildState('error');
+      setApkBuildMessage('Enter the GitHub owner and repository name to build.');
+      return;
+    }
+    stopPolling();
+    setApkBuildState('starting');
+    setApkBuildMessage('Requesting an APK build on GitHub Actions...');
+    setApkRun({ runId: null, htmlUrl: null, conclusion: null });
+    try {
+      const res = await fetch('/api/github/apk-build', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, owner, repo, branch: repoBranch.trim() || 'main' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setApkBuildState('error');
+        setApkBuildMessage(data.error || `Could not start APK build (${res.status})`);
+        return;
+      }
+      setApkBuildState('queued');
+      setApkBuildMessage(data.message || 'APK build queued on GitHub Actions...');
+      await pollApkStatus(token, owner, repo);
+      pollTimerRef.current = window.setInterval(() => {
+        pollApkStatus(token, owner, repo);
+      }, 6000);
+    } catch (err: any) {
+      setApkBuildState('error');
+      setApkBuildMessage(err?.message || 'Could not start APK build');
+    }
+  };
+
+  const handleDownloadApk = async () => {
+    if (!apkRun.runId) return;
+    const token = resolveGithubToken();
+    const owner = repoOwner.trim();
+    const repo = repoName.trim();
+    if (!token || !owner || !repo) return;
+    setIsDownloadingApk(true);
+    setApkBuildMessage('Downloading APK artifact...');
+    try {
+      const res = await fetch('/api/github/apk-build/artifact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, owner, repo, runId: apkRun.runId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Download failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="?([^";]+)"?/i);
+      const fileName = match?.[1] || 'app-debug.apk';
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setApkBuildMessage(`Downloaded ${fileName}`);
+    } catch (err: any) {
+      setApkBuildState('error');
+      setApkBuildMessage(err?.message || 'Failed to download APK');
+    } finally {
+      setIsDownloadingApk(false);
+    }
+  };
+
+  useEffect(() => {
+    setRepoOwner(project.githubSync?.owner || '');
+    setRepoName(project.githubSync?.repo || '');
+    setRepoBranch(project.githubSync?.branch || 'main');
+    stopPolling();
+    setApkBuildState('idle');
+    setApkBuildMessage('');
+    setApkRun({ runId: null, htmlUrl: null, conclusion: null });
+  }, [project.id]);
+
+  useEffect(() => () => stopPolling(), []);
 
   // Extract real permissions from AndroidManifest.xml
   const manifestFile = project.files.find((f) => f.path.toLowerCase().includes('androidmanifest.xml'));
@@ -323,6 +502,117 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
               </button>
             </div>
           )}
+        </div>
+
+        {/* GitHub Actions Real APK Build */}
+        <div className="rounded-xl bg-slate-900 border border-purple-500/30 overflow-hidden shadow-xl">
+          <div className="h-10 px-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400">
+            <div className="flex items-center gap-2">
+              <Github className="w-4 h-4 text-purple-400" />
+              <span className="font-mono font-semibold text-slate-200">
+                Build Real APK on GitHub Actions
+              </span>
+            </div>
+            {apkRun.htmlUrl && (
+              <a
+                href={apkRun.htmlUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-purple-400 hover:text-purple-300"
+              >
+                <span>View Run Logs</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
+
+          <div className="p-4 space-y-3">
+            <p className="text-xs text-slate-400">
+              {ghToken
+                ? 'Push this project to GitHub once, then trigger a real Gradle assembleDebug build on GitHub Actions and download the APK artifact.'
+                : 'Connect your GitHub Personal Access Token in the GitHub Sync panel first. The token needs "repo" and "workflow" scopes.'}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={repoOwner}
+                onChange={(e) => setRepoOwner(e.target.value)}
+                placeholder="owner"
+                aria-label="GitHub owner"
+                className="rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={repoName}
+                onChange={(e) => setRepoName(e.target.value)}
+                placeholder="repository"
+                aria-label="GitHub repository"
+                className="rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={repoBranch}
+                onChange={(e) => setRepoBranch(e.target.value)}
+                placeholder="branch"
+                aria-label="GitHub branch"
+                className="rounded-lg border border-slate-700 bg-black/70 px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="start-github-apk-build-btn"
+                onClick={handleStartApkBuild}
+                disabled={
+                  apkBuildState === 'starting' ||
+                  apkBuildState === 'queued' ||
+                  apkBuildState === 'running'
+                }
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
+              >
+                {apkBuildState === 'starting' ||
+                apkBuildState === 'queued' ||
+                apkBuildState === 'running' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+                <span>Build APK on GitHub</span>
+              </button>
+
+              {apkBuildState === 'success' && apkRun.runId && (
+                <button
+                  type="button"
+                  id="download-github-apk-btn"
+                  onClick={handleDownloadApk}
+                  disabled={isDownloadingApk}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition-colors"
+                >
+                  {isDownloadingApk ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>{isDownloadingApk ? 'Downloading...' : 'Download APK'}</span>
+                </button>
+              )}
+            </div>
+
+            {apkBuildMessage && (
+              <div className="flex items-start gap-2 rounded-lg border border-purple-500/30 bg-purple-950/30 p-2.5 text-xs text-purple-200">
+                {apkBuildState === 'success' ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+                ) : apkBuildState === 'failed' || apkBuildState === 'error' ? (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+                ) : (
+                  <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                )}
+                <span className="break-words">{apkBuildMessage}</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Real CLI Build Commands */}

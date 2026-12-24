@@ -198,20 +198,30 @@ export default function App() {
     setActiveTab('code');
   };
 
-  const importSharedProject = useCallback((project: Project): 'imported' | 'existing' => {
+  const importSharedProject = useCallback((project: Project, mode: 'auto' | 'copy' = 'auto'): 'imported' | 'existing' => {
     if (!project || !project.id) return 'existing';
     const exists = projectsRef.current.some((p) => p.id === project.id);
-    if (exists) {
+    if (exists && mode === 'auto') {
       setActiveProjectId(project.id);
       setActiveFileId(project.files?.[0]?.id || '');
       setActiveTab('code');
       return 'existing';
     }
-    const nextProjects = [project, ...projectsRef.current];
+    let toImport = project;
+    if (exists && mode === 'copy') {
+      const newId = `proj-imported-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      toImport = {
+        ...project,
+        id: newId,
+        name: `${project.name} (imported)`,
+        createdAt: Date.now(),
+      };
+    }
+    const nextProjects = [toImport, ...projectsRef.current];
     projectsRef.current = nextProjects;
-    setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [project, ...prev]));
-    setActiveProjectId(project.id);
-    setActiveFileId(project.files?.[0]?.id || '');
+    setProjects((prev) => (prev.some((p) => p.id === toImport.id) ? prev : [toImport, ...prev]));
+    setActiveProjectId(toImport.id);
+    setActiveFileId(toImport.files?.[0]?.id || '');
     setActiveTab('code');
     return 'imported';
   }, []);
@@ -387,7 +397,7 @@ dependencies {
           lastModified: Date.now(),
           content: `# Android App Starter
 
-Clean starter repository created in CodeSquad Hub.
+Clean starter repository created in DevSync.
 
 ### Quick Build Instructions:
 1. Export via **Download ZIP** from the top bar.

@@ -2,8 +2,21 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
+import JSZip from 'jszip';
 import dotenv from 'dotenv';
 import { executeCode, runLanguageCapabilityMatrix } from './server/executionEngine.js';
+import {
+  buildAssistantPrompt,
+  extractProviderText,
+  parseAssistantResponse,
+} from './src/lib/aiPrompt.js';
+import {
+  ensureSession,
+  rateLimit,
+  requireSameOrigin,
+  requireSession,
+  securityHeaders,
+} from './server/security.js';
 
 dotenv.config();
 
@@ -14,6 +27,41 @@ app.set('trust proxy', 1);
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+app.use(securityHeaders(process.env.NODE_ENV === 'production'));
+
+// Lightweight abuse protection for the no-login local-first app.
+const shareReadLimiter = rateLimit('share-read', 60, 60_000);
+const shareImportLimiter = rateLimit('share-import', 30, 60 * 60 * 1000);
+const bridgeSubmitLimiter = rateLimit('bridge-submit', 30, 60_000);
+
+app.get('/api/session', rateLimit('session', 120, 60_000), ensureSession);
+app.use('/api/code', requireSession, requireSameOrigin, rateLimit('code', 30, 60_000));
+app.use('/api/agents', requireSession, requireSameOrigin, rateLimit('agents', 60, 60_000));
+app.use('/api/github', requireSession, requireSameOrigin, rateLimit('github', 80, 60_000));
+app.use('/api/e2b', requireSession, requireSameOrigin, rateLimit('e2b', 40, 60_000));
+app.use('/api/bridge', (req, res, next) => {
+  if (req.method === 'POST' && req.path === '/submit') {
+    bridgeSubmitLimiter(req, res, next);
+    return;
+  }
+  requireSession(req, res, () => requireSameOrigin(req, res, next));
+});
+app.use('/api/projects', (req, res, next) => {
+  const isPublicShareRead = req.method === 'GET' && /^\/share\/[A-Z0-9]{12}$/i.test(req.path);
+  const isPublicShareImport = req.method === 'POST' && req.path === '/import-share';
+  if (isPublicShareRead) {
+    shareReadLimiter(req, res, next);
+    return;
+  }
+  if (isPublicShareImport) {
+    shareImportLimiter(req, res, () => requireSameOrigin(req, res, next));
+    return;
+  }
+  requireSession(req, res, () => requireSameOrigin(req, res, next));
+});
+app.use('/api/public', rateLimit('public-api', 60, 60_000));
+app.use('/api/library', rateLimit('public-library', 60, 60_000));
+app.use('/api/health', rateLimit('health', 120, 60_000));
 
 // In-memory store for guest submissions, project bridge, and shared library
 const guestSubmissionsStore: Record<string, any[]> = {};
@@ -70,6 +118,34 @@ function normalizeShareCode(value: unknown): string {
   return String(value || '').trim().toUpperCase();
 }
 
+function validateProjectPayload(
+  project: any,
+  maxBytes = 6 * 1024 * 1024,
+  maxFiles = 1500
+): string | null {
+  if (!project || typeof project !== 'object') return 'Invalid project payload';
+  if (typeof project.id !== 'string' || !project.id.trim()) return 'Project id is required';
+  if (!Array.isArray(project.files)) return 'Project files must be an array';
+  if (project.files.length > maxFiles) return `Project has too many files (max ${maxFiles})`;
+
+  for (const file of project.files) {
+    if (!file || typeof file !== 'object') return 'Invalid project file entry';
+    if (typeof file.path !== 'string' || !file.path.trim()) return 'Every file needs a path';
+    if (file.path.length > 500) return 'A file path is too long';
+    if (typeof file.content !== 'string') return 'Every file needs string content';
+  }
+
+  try {
+    if (Buffer.byteLength(JSON.stringify(project), 'utf8') > maxBytes) {
+      return `Project is too large to share (max ${Math.floor(maxBytes / (1024 * 1024))} MB)`;
+    }
+  } catch {
+    return 'Project payload could not be serialized';
+  }
+
+  return null;
+}
+
 type AiRequestConfig = {
   baseUrl: string;
   apiKey: string;
@@ -112,10 +188,6 @@ function getAiConfig(req: express.Request): AiRequestConfig | null {
   };
 }
 
-function stripJsonFences(value: string): string {
-  return value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-}
-
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({
@@ -127,20 +199,45 @@ app.get('/api/health', (req, res) => {
 
 // Universal Multi-Language Code Execution API
 app.post('/api/code/execute', async (req, res) => {
-  const { code, language = 'python', stdin = '', filePath, timeoutMs = 12000 } = req.body;
+  const { code, language = 'python', stdin = '', filePath, timeoutMs = 12000 } = req.body || {};
+  const allowedLanguages = new Set([
+    'python', 'python3', 'py', 'javascript', 'js', 'node', 'nodejs',
+    'typescript', 'ts', 'tsx', 'bash', 'sh', 'shell', 'zsh',
+    'sql', 'sqlite', 'sqlite3', 'psql', 'c', 'cpp', 'c++', 'cxx',
+    'java', 'rust', 'rs', 'go', 'golang', 'html', 'htm', 'web', 'css',
+    'kotlin', 'kt', 'kts',
+  ]);
 
   if (typeof code !== 'string') {
     res.status(400).json({ error: 'code (string) is required' });
     return;
   }
+  if (code.length > 300_000) {
+    res.status(413).json({ error: 'Code is too large to execute (max 300 KB).' });
+    return;
+  }
+  if (typeof stdin !== 'string' || stdin.length > 1_000_000) {
+    res.status(413).json({ error: 'stdin is too large (max 1 MB).' });
+    return;
+  }
+  const normalizedLanguage = String(language || '').toLowerCase().trim();
+  if (!allowedLanguages.has(normalizedLanguage)) {
+    res.status(400).json({ error: `Unsupported language: ${normalizedLanguage || 'unknown'}` });
+    return;
+  }
+  if (filePath !== undefined && (typeof filePath !== 'string' || filePath.length > 500)) {
+    res.status(400).json({ error: 'Invalid filePath' });
+    return;
+  }
+  const safeTimeout = Math.min(Math.max(Number(timeoutMs) || 12000, 1000), 15_000);
 
   try {
     const result = await executeCode({
       code,
-      language,
+      language: normalizedLanguage,
       stdin,
       filePath,
-      timeoutMs: Number(timeoutMs) || 12000,
+      timeoutMs: safeTimeout,
     });
     res.json(result);
   } catch (err: any) {
@@ -150,7 +247,7 @@ app.post('/api/code/execute', async (req, res) => {
       stderr: err.message || 'Execution failed',
       exitCode: 1,
       executionTimeMs: 0,
-      language,
+      language: normalizedLanguage,
       status: 'error',
     });
   }
@@ -237,69 +334,7 @@ app.post('/api/agents/order', async (req, res) => {
   }
 
   try {
-    const filesOverview = projectContext?.files?.map((f: any) => {
-      const content = String(f.content || '');
-      const truncatedContent = content.length > 10000
-        ? content.slice(0, 10000) + '\n// ... [remaining content trimmed for context]'
-        : content;
-      return `File: ${f.path}\nContent:\n\`\`\`${f.language || ''}\n${truncatedContent}\n\`\`\``;
-    }).join('\n\n') || 'No files';
-
-    const historyText = Array.isArray(conversationHistory)
-      ? conversationHistory
-          .slice(-8)
-          .map((m: any) => `${m.senderName || m.sender || 'User'}: ${String(m.text || '').slice(0, 1500)}`)
-          .join('\n')
-      : '';
-
-    const prompt = `You are the lead orchestrator of an elite 4-member AI Engineering Squad in a Universal Multi-Language Coding & Execution Workspace.
-Project Name: ${projectContext?.name || 'Project'}
-Project Type: ${projectContext?.type || 'generic-code'}
-
-CURRENT PROJECT FILES:
-${filesOverview}
-
-RECENT CONVERSATION:
-${historyText || 'No previous conversation.'}
-
-USER'S DIRECT ORDER:
-"${order}"
-
-TARGET AUDIENCE: ${targetAgent === 'all' ? 'The entire AI team will address this order collaboratively.' : `Specific order directed to ${targetAgent}.`}
-
-TEAM MEMBERS & CAPABILITIES:
-1. "architect" (Aria - Lead Systems Architect): Analyzes requirements across all languages (Kotlin, Python, TypeScript, JavaScript, SQL, Bash, C/C++, Java, Rust, Go, HTML), plans clean architectures, state models, and modular patterns.
-2. "coder" (Rex - Universal Fullstack & Polyglot Coder): Writes and edits complete code in Kotlin, Python, TypeScript, JavaScript, SQL, C/C++, Rust, Go, Java, or Shell. Always writes complete, runnable code.
-3. "reviewer" (Cipher - QA & Security Reviewer): Audits code for memory leaks, type safety, SQL injection, null safety, logic bugs, performance, and test verification.
-4. "devops" (Nova - DevOps, Compiler & Execution Lead): Handles package dependencies (pip, npm, cargo, maven, gradle), compiler settings, execution commands, and environment diagnostics.
-
-TASK INSTRUCTIONS:
-- Simulate the AI squad working together in real time. The team speaks naturally to each other and to the user (can understand Hindi/Hinglish/English naturally).
-- MULTI-LANGUAGE FREEDOM: The squad can write and modify code in ANY language requested, especially Kotlin & Jetpack Compose for Android.
-- ROOT CAUSE & TRIAGE RULE: Explain reasons clearly and only propose changes that solve the user's requirements.
-- MULTI-FILE CODE PATCHES: If the user's order requires multiple files, provide them in "suggestedPatches"!
-- Always write COMPLETE, working code in "newContent" without placeholders or truncation comments.
-
-Respond with pure JSON matching this TypeScript structure:
-{
-  "dialogue": [
-    {
-      "agent": "architect" | "coder" | "reviewer" | "devops",
-      "name": string,
-      "text": string,
-      "suggestedPatches": [
-        {
-          "filePath": string,
-          "action": "edit" | "create",
-          "newContent": string,
-          "summary": string
-        }
-      ]
-    }
-  ]
-}
-
-Return between 2 to 4 back-and-forth turns between the agents where they discuss, write the code, and review it. Return pure JSON only.`;
+    const prompt = buildAssistantPrompt({ order, targetAgent, projectContext, conversationHistory });
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 45000);
@@ -343,42 +378,20 @@ Return between 2 to 4 back-and-forth turns between the agents where they discuss
       return;
     }
 
-    const responseText = String(
-      upstreamData?.choices?.[0]?.message?.content ||
-      upstreamData?.choices?.[0]?.text ||
-      ''
-    ).trim();
+    const responseText = extractProviderText(upstreamData);
 
     if (!responseText) {
       res.status(502).json({ error: 'AI provider returned an empty response' });
       return;
     }
 
-    let parsed: any;
-    try {
-      parsed = JSON.parse(stripJsonFences(responseText));
-    } catch {
+    const parsed = parseAssistantResponse(responseText);
+    if (!parsed) {
       res.status(502).json({ error: 'AI provider did not return valid JSON. Try another model.' });
       return;
     }
 
-    if (parsed.dialogue && Array.isArray(parsed.dialogue)) {
-      const normalizedDialogue = parsed.dialogue.map((turn: any) => {
-        let patches = turn.suggestedPatches;
-        if (!patches && turn.suggestedPatch) {
-          patches = [turn.suggestedPatch];
-        }
-        return {
-          ...turn,
-          suggestedPatches: patches && patches.length > 0 ? patches : undefined,
-          suggestedPatch: patches && patches.length > 0 ? patches[0] : undefined,
-        };
-      });
-      res.json({ dialogue: normalizedDialogue });
-      return;
-    }
-
-    res.status(502).json({ error: 'Invalid response format received from AI provider' });
+    res.json(parsed);
   } catch (err: any) {
     const message = err?.name === 'AbortError' ? 'AI provider timeout after 45 seconds' : err.message || 'AI request failed';
     console.error('AI provider call failed:', message);
@@ -457,7 +470,7 @@ app.post('/api/github/verify', async (req, res) => {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'CodeSquad-AI-Studio',
+        'User-Agent': 'DevSync-AI-Studio',
       },
     });
 
@@ -496,7 +509,7 @@ app.post('/api/github/branches', async (req, res) => {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeSquad-AI-Studio',
+      'User-Agent': 'DevSync-AI-Studio',
     };
 
     const branchesRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/branches?per_page=100`, {
@@ -537,7 +550,7 @@ app.post('/api/github/branches/create', async (req, res) => {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeSquad-AI-Studio',
+      'User-Agent': 'DevSync-AI-Studio',
     };
 
     // 1. Get SHA of source branch
@@ -606,10 +619,10 @@ app.post('/api/github/branches/merge', async (req, res) => {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeSquad-AI-Studio',
+      'User-Agent': 'DevSync-AI-Studio',
     };
 
-    const msg = commitMessage?.trim() || `Merge branch '${headBranch}' into '${baseBranch}' via CodeSquad AI Hub`;
+    const msg = commitMessage?.trim() || `Merge branch '${headBranch}' into '${baseBranch}' via DevSync`;
 
     const mergeRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/merges`, {
       method: 'POST',
@@ -670,7 +683,7 @@ app.post('/api/github/branch-pull', async (req, res) => {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeSquad-AI-Studio',
+      'User-Agent': 'DevSync-AI-Studio',
     };
 
     // 1. Fetch Git Tree recursively for target branch
@@ -768,7 +781,7 @@ app.post('/api/github/user-repos', async (req, res) => {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'CodeSquad-AI-Studio',
+        'User-Agent': 'DevSync-AI-Studio',
       },
     });
 
@@ -812,7 +825,7 @@ app.post('/api/github/repo-commits', async (req, res) => {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'CodeSquad-AI-Studio',
+        'User-Agent': 'DevSync-AI-Studio',
       },
     });
 
@@ -850,7 +863,7 @@ app.post('/api/github/import-repo', async (req, res) => {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeSquad-AI-Studio',
+      'User-Agent': 'DevSync-AI-Studio',
     };
 
     // 1. Get repository metadata
@@ -974,7 +987,7 @@ app.post('/api/github/push', async (req, res) => {
     repoName,
     description = '',
     isPrivate = false,
-    commitMessage = 'Initial commit from CodeSquad AI',
+    commitMessage = 'Initial commit from DevSync',
     files = [],
     branch = 'main',
   } = req.body;
@@ -988,7 +1001,7 @@ app.post('/api/github/push', async (req, res) => {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeSquad-AI-Studio',
+      'User-Agent': 'DevSync-AI-Studio',
     };
 
     // 1. Get authenticated user
@@ -1012,7 +1025,7 @@ app.post('/api/github/push', async (req, res) => {
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: repoName,
-          description: description || 'Generated with CodeSquad Hub',
+          description: description || 'Generated with DevSync',
           private: Boolean(isPrivate),
           auto_init: true,
         }),
@@ -1186,11 +1199,253 @@ app.post('/api/github/push', async (req, res) => {
   }
 });
 
+// GitHub Actions APK Build Pipeline
+const APK_WORKFLOW_FILE = 'devsync-apk.yml';
+const APK_WORKFLOW_PATH = `.github/workflows/${APK_WORKFLOW_FILE}`;
+const APK_WORKFLOW_YAML = `name: DevSync APK Build
+on:
+  workflow_dispatch:
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build debug APK
+        run: |
+          set -e
+          chmod +x ./gradlew 2>/dev/null || true
+          if [ -f ./gradlew ]; then
+            ./gradlew assembleDebug --stacktrace --no-daemon
+          elif [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --no-daemon
+            ./gradlew assembleDebug --stacktrace --no-daemon
+          else
+            gradle assembleDebug --stacktrace --no-daemon
+          fi
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
+`;
+
+function githubApiHeaders(token: string) {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'DevSync-AI-Studio',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+}
+
+function isValidGithubName(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 100 && /^[A-Za-z0-9_.-]+$/.test(value);
+}
+
+// Start (and if needed install) the GitHub Actions APK build workflow.
+app.post('/api/github/apk-build', async (req, res) => {
+  const { token, owner, repo, branch = 'main' } = req.body || {};
+  if (!token || !isValidGithubName(owner) || !isValidGithubName(repo)) {
+    res.status(400).json({ error: 'token, owner, and repo are required' });
+    return;
+  }
+  const headers = githubApiHeaders(String(token));
+  const ref = typeof branch === 'string' && branch.trim() ? branch.trim() : 'main';
+
+  try {
+    const checkRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/contents/${APK_WORKFLOW_PATH}?ref=${encodeURIComponent(ref)}`,
+      { headers }
+    );
+
+    let workflowCreated = false;
+    if (checkRes.status === 404) {
+      const createRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${APK_WORKFLOW_PATH}`, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: 'ci: add DevSync Android APK build workflow',
+          content: Buffer.from(APK_WORKFLOW_YAML, 'utf8').toString('base64'),
+          branch: ref,
+        }),
+      });
+      if (!createRes.ok) {
+        const err: any = await createRes.json().catch(() => ({}));
+        const hint = createRes.status === 403 ? ' Ensure your token has the "repo" and "workflow" scopes.' : '';
+        res.status(createRes.status).json({ error: (err.message || 'Could not add APK build workflow') + hint });
+        return;
+      }
+      workflowCreated = true;
+    } else if (!checkRes.ok) {
+      const err: any = await checkRes.json().catch(() => ({}));
+      res.status(checkRes.status).json({ error: err.message || 'Could not read repository contents' });
+      return;
+    }
+
+    if (workflowCreated) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
+
+    let dispatchRes: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      dispatchRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${APK_WORKFLOW_FILE}/dispatches`,
+        {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref }),
+        }
+      );
+      if (dispatchRes.ok) break;
+      if (dispatchRes.status === 404 && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        continue;
+      }
+      break;
+    }
+
+    if (!dispatchRes || !dispatchRes.ok) {
+      const err: any = await dispatchRes?.json().catch(() => ({}));
+      const hint = dispatchRes?.status === 403 ? ' Ensure your token has the "repo" and "workflow" scopes.' : '';
+      res.status(dispatchRes?.status || 502).json({ error: (err?.message || 'Could not start the APK build workflow') + hint });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      workflow: APK_WORKFLOW_FILE,
+      branch: ref,
+      workflowCreated,
+      message: 'APK build queued on GitHub Actions.',
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to start APK build' });
+  }
+});
+
+// Poll the latest APK build run.
+app.post('/api/github/apk-build/status', async (req, res) => {
+  const { token, owner, repo } = req.body || {};
+  if (!token || !isValidGithubName(owner) || !isValidGithubName(repo)) {
+    res.status(400).json({ error: 'token, owner, and repo are required' });
+    return;
+  }
+  try {
+    const runsRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${APK_WORKFLOW_FILE}/runs?per_page=5`,
+      { headers: githubApiHeaders(String(token)) }
+    );
+    if (!runsRes.ok) {
+      const err: any = await runsRes.json().catch(() => ({}));
+      res.status(runsRes.status).json({ error: err.message || 'Failed to fetch workflow runs' });
+      return;
+    }
+    const data: any = await runsRes.json();
+    const runs = Array.isArray(data?.workflow_runs) ? data.workflow_runs : [];
+    const run = runs[0];
+    if (!run) {
+      res.json({ status: 'none', conclusion: null, runId: null, htmlUrl: null, updatedAt: null });
+      return;
+    }
+    res.json({
+      status: run.status,
+      conclusion: run.conclusion,
+      runId: run.id,
+      htmlUrl: run.html_url,
+      headBranch: run.head_branch,
+      createdAt: run.created_at,
+      updatedAt: run.updated_at,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to fetch APK build status' });
+  }
+});
+
+// Download the built APK from the latest workflow artifact.
+app.post('/api/github/apk-build/artifact', async (req, res) => {
+  const { token, owner, repo, runId } = req.body || {};
+  if (!token || !isValidGithubName(owner) || !isValidGithubName(repo) || !runId) {
+    res.status(400).json({ error: 'token, owner, repo, and runId are required' });
+    return;
+  }
+  const headers = githubApiHeaders(String(token));
+  try {
+    const artifactsRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/actions/runs/${encodeURIComponent(String(runId))}/artifacts`,
+      { headers }
+    );
+    if (!artifactsRes.ok) {
+      const err: any = await artifactsRes.json().catch(() => ({}));
+      res.status(artifactsRes.status).json({ error: err.message || 'Failed to list build artifacts' });
+      return;
+    }
+    const artifactsData: any = await artifactsRes.json();
+    const artifacts = Array.isArray(artifactsData?.artifacts) ? artifactsData.artifacts : [];
+    const artifact = artifacts.find((a: any) => /apk/i.test(String(a?.name || ''))) || artifacts[0];
+    if (!artifact) {
+      res.status(404).json({ error: 'No APK artifact found for this run. The build may have failed.' });
+      return;
+    }
+
+    const downloadRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/actions/artifacts/${artifact.id}/zip`,
+      { headers, redirect: 'manual' }
+    );
+
+    let zipBuffer: Buffer | null = null;
+    if (downloadRes.status >= 300 && downloadRes.status < 400) {
+      const location = downloadRes.headers.get('location');
+      if (!location) {
+        res.status(502).json({ error: 'GitHub did not provide an artifact download URL' });
+        return;
+      }
+      const blobRes = await fetch(location);
+      if (!blobRes.ok) {
+        res.status(502).json({ error: 'Failed to download the APK artifact from GitHub storage' });
+        return;
+      }
+      zipBuffer = Buffer.from(await blobRes.arrayBuffer());
+    } else if (downloadRes.ok) {
+      zipBuffer = Buffer.from(await downloadRes.arrayBuffer());
+    } else {
+      const err: any = await downloadRes.json().catch(() => ({}));
+      res.status(downloadRes.status).json({ error: err.message || 'Failed to download APK artifact' });
+      return;
+    }
+
+    const zip = await JSZip.loadAsync(zipBuffer);
+    const apkEntry = Object.keys(zip.files).find(
+      (name) => name.toLowerCase().endsWith('.apk') && !zip.files[name].dir
+    );
+    if (!apkEntry) {
+      res.status(404).json({ error: 'Build artifact did not contain an APK file.' });
+      return;
+    }
+    const apkBuffer = await zip.files[apkEntry].async('nodebuffer');
+    const fileName = (apkEntry.split('/').pop() || 'app-debug.apk').replace(/[^a-zA-Z0-9._-]/g, '_');
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(apkBuffer);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to download APK artifact' });
+  }
+});
+
 // Project Synchronization & Shared Library Endpoints
 app.post('/api/projects/sync', (req, res) => {
   const { project } = req.body;
-  if (!project || !project.id) {
-    res.status(400).json({ error: 'Project is required' });
+  const validationError = validateProjectPayload(project, 20 * 1024 * 1024, 3000);
+  if (validationError) {
+    res.status(400).json({ error: validationError });
     return;
   }
   sharedProjectsStore[project.id] = project;
@@ -1209,7 +1464,7 @@ app.get('/api/projects/:id', (req, res) => {
 });
 
 // Repository Share Code Endpoints
-app.post('/api/projects/share', (req, res) => {
+app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (req, res) => {
   const { projectId, expiresInHours = 168, project: providedProject } = req.body || {}; // Default 7 days
   if (!projectId) {
     res.status(400).json({ error: 'Project ID is required' });
@@ -1224,12 +1479,17 @@ app.post('/api/projects/share', (req, res) => {
     res.status(404).json({ error: 'Project not found. Sync the project first.' });
     return;
   }
+  const validationError = validateProjectPayload(sourceProject);
+  if (validationError) {
+    res.status(413).json({ error: validationError });
+    return;
+  }
   if (providedProject && providedProject.id === projectId) {
     sharedProjectsStore[projectId] = providedProject;
     sharedProjectsStore['latest'] = providedProject;
   }
 
-  const safeHours = Math.min(Math.max(Number(expiresInHours) || 168, 1), 168);
+  const safeHours = Math.min(Math.max(Number(expiresInHours) || 168, 1), 720);
   let shareCode = generateShareCode();
   while (projectShareStore[shareCode]) {
     shareCode = generateShareCode();
@@ -1240,6 +1500,15 @@ app.post('/api/projects/share', (req, res) => {
   // Only one active share code per repository: generating a new code invalidates the old one
   for (const [existingCode, entry] of Object.entries(projectShareStore)) {
     if (entry.projectId === projectId) delete projectShareStore[existingCode];
+  }
+
+  // Keep disk and memory bounded if the app is left running for a long time.
+  const activeEntries = Object.entries(projectShareStore);
+  if (activeEntries.length >= 1000) {
+    activeEntries
+      .sort((a, b) => a[1].createdAt - b[1].createdAt)
+      .slice(0, activeEntries.length - 999)
+      .forEach(([oldCode]) => delete projectShareStore[oldCode]);
   }
 
   const { shareCode: _ignoredShareCode, ...projectSnapshot } = sourceProject as Record<string, any>;
@@ -1259,6 +1528,7 @@ app.post('/api/projects/share', (req, res) => {
     shareUrl: `${protocol}://${req.get('host')}/import/${shareCode}`,
     expiresAt,
     expiresInHours: safeHours,
+    fileCount: projectSnapshot.files?.length || 0,
   });
 });
 
@@ -1282,6 +1552,7 @@ app.get('/api/projects/share/:shareCode', (req, res) => {
     success: true,
     project: shareData.project,
     shareCode: code,
+    fileCount: shareData.project?.files?.length || 0,
     createdAt: shareData.createdAt,
     expiresAt: shareData.expiresAt,
   });
@@ -1312,14 +1583,34 @@ app.post('/api/projects/import-share', (req, res) => {
     success: true,
     project: shareData.project,
     shareCode: code,
+    fileCount: shareData.project?.files?.length || 0,
   });
+});
+
+app.delete('/api/projects/share/:shareCode', rateLimit('share-revoke', 20, 60 * 60 * 1000), (req, res) => {
+  const code = normalizeShareCode(req.params.shareCode);
+  if (!projectShareStore[code]) {
+    res.status(404).json({ error: 'Share code not found or already revoked' });
+    return;
+  }
+  delete projectShareStore[code];
+  persistProjectShareStore();
+  res.json({ success: true, shareCode: code, revoked: true });
 });
 
 // Guest AI Patch Submissions API
 app.post('/api/bridge/submit', (req, res) => {
-  const { projectId, author, comment, filePath, newContent } = req.body;
+  const { projectId, author, comment, filePath, newContent } = req.body || {};
   if (!projectId || !filePath || !newContent) {
     res.status(400).json({ error: 'Missing required submission fields' });
+    return;
+  }
+  if (typeof newContent !== 'string' || newContent.length > 2_000_000) {
+    res.status(413).json({ error: 'Submission content is too large (max 2 MB)' });
+    return;
+  }
+  if (typeof filePath !== 'string' || filePath.length > 500) {
+    res.status(400).json({ error: 'Invalid file path' });
     return;
   }
 
@@ -1367,7 +1658,7 @@ app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw']
   const project = sharedProjectsStore[id] || (id === 'latest' ? sharedProjectsStore['latest'] : undefined);
 
   if (!project) {
-    res.type('text/plain').send(`# CodeSquad Hub - Shared Repository Library
+    res.type('text/plain').send(`# DevSync - Shared Repository Library
 Status: No project currently active in memory.
 Please open the studio at ${req.protocol}://${req.get('host')} to select or create a project.
 `);
@@ -1407,7 +1698,7 @@ app.get(['/library', '/library/:id'], (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CodeSquad Hub - Repository Library</title>
+  <title>DevSync - Repository Library</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #020617; color: #f8fafc; margin: 0; padding: 2rem; display: flex; align-items: center; justify-content: center; min-height: 80vh; }
     .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 2rem; max-width: 550px; text-align: center; }
@@ -1418,9 +1709,9 @@ app.get(['/library', '/library/:id'], (req, res) => {
 </head>
 <body>
   <div class="card">
-    <h1>CodeSquad Repository Library</h1>
+    <h1>DevSync Repository Library</h1>
     <p>No project repository is loaded yet in the active session. Please open the main workspace to initialize or select a project.</p>
-    <a href="/">Open CodeSquad Workspace</a>
+    <a href="/">Open DevSync Workspace</a>
   </div>
 </body>
 </html>`);
@@ -1828,7 +2119,7 @@ with ThreadingHTTPServer(("", PORT), RestFileHandler) as httpd:
   }
 });
 
-// Pull edited files back from E2B Sandbox into CodeSquad Workspace
+// Pull edited files back from E2B Sandbox into DevSync Workspace
 app.post('/api/e2b/pull-changes', async (req, res) => {
   try {
     const { projectId } = req.body;
@@ -1893,7 +2184,15 @@ app.post('/api/e2b/pull-changes', async (req, res) => {
 
 app.post('/api/e2b/execute', async (req, res) => {
   try {
-    const { projectId, command } = req.body;
+    const { projectId, command } = req.body || {};
+    if (typeof projectId !== 'string' || !projectId) {
+      res.status(400).json({ error: 'projectId is required' });
+      return;
+    }
+    if (typeof command !== 'string' || !command.trim() || command.length > 5000) {
+      res.status(400).json({ error: 'command must be a non-empty string (max 5000 chars)' });
+      return;
+    }
     const instance = activeE2BSandboxes[projectId];
     if (!instance || !instance.sandbox) {
       res.status(404).json({ error: 'Active E2B Sandbox not found. Please spawn one first.' });

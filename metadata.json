@@ -1,5 +1,5 @@
 {
-  "name": "CodeSquad Hub",
+  "name": "DevSync",
   "description": "Bring-your-own-key code studio with GitHub sync, Android APK builds, an AI assistant, and secure repository sharing via unique codes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_CLIENT_SIDE_BYOK_AI"]

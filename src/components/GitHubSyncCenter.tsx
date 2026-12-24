@@ -93,7 +93,7 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
   });
   const [branch, setBranch] = useState(() => project?.githubSync?.branch || 'main');
   const [isPrivate, setIsPrivate] = useState(false);
-  const [commitMessage, setCommitMessage] = useState('sync: latest updates from CodeSquad AI Hub');
+  const [commitMessage, setCommitMessage] = useState('sync: latest updates from DevSync');
   
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatusText, setSyncStatusText] = useState('');
@@ -580,9 +580,9 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
           const payload = {
             token: token.trim(),
             repoName: repoName.trim(),
-            description: project.description || 'Built with CodeSquad Hub',
+            description: project.description || 'Built with DevSync',
             isPrivate,
-            commitMessage: commitMessage.trim() || `sync: project update on branch ${branch.trim() || 'main'} from CodeSquad AI`,
+            commitMessage: commitMessage.trim() || `sync: project update on branch ${branch.trim() || 'main'} from DevSync`,
             branch: branch.trim() || 'main',
             files: project.files.map((f) => ({
               path: f.path,
@@ -657,7 +657,7 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
     }
   };
 
-  // Import repository into CodeSquad workspace
+  // Import repository into DevSync workspace
   const handleImportRepo = async (owner: string, repo: string, defaultBranch: string) => {
     if (!token.trim()) return;
     setImportingRepoName(repo);
@@ -689,11 +689,11 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
     }
   };
 
-  const cliCommands = `# 1. Download & extract your project ZIP from CodeSquad AI
+  const cliCommands = `# 1. Download & extract your project ZIP from DevSync
 # 2. Open terminal inside the extracted project folder
 git init
 git add .
-git commit -m "${commitMessage || 'feat: initial commit from CodeSquad AI'}"
+git commit -m "${commitMessage || 'feat: initial commit from DevSync'}"
 git branch -M ${branch || 'main'}
 git remote add origin https://github.com/${user?.login || '<YOUR_USERNAME>'}/${repoName}.git
 git push -u origin ${branch || 'main'}`;
@@ -797,7 +797,7 @@ git push -u origin ${branch || 'main'}`;
                   Connect GitHub Account with Personal Access Token:
                 </span>
                 <a
-                  href="https://github.com/settings/tokens/new?scopes=repo&description=CodeSquad%20AI%20Hub"
+                  href="https://github.com/settings/tokens/new?scopes=repo&description=DevSync"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1"
@@ -1812,7 +1812,7 @@ git push -u origin ${branch || 'main'}`;
                   <Github className="w-8 h-8 text-slate-500 mx-auto" />
                   <p className="text-xs text-slate-300 font-medium">Connect your GitHub account above</p>
                   <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                    Once connected, all your GitHub repositories will appear here so you can import them into CodeSquad Hub with 1 click!
+                    Once connected, all your GitHub repositories will appear here so you can import them into DevSync with 1 click!
                   </p>
                 </div>
               )}
