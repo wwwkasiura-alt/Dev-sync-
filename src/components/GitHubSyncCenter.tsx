@@ -209,8 +209,6 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   // Verify GitHub Token
   const handleVerifyToken = async (inputToken: string) => {
     if (!inputToken.trim()) {
@@ -732,6 +730,8 @@ git push -u origin ${branch || 'main'}`;
 
   const currentOwner = project?.githubSync?.owner || user?.login;
   const currentRepo = project?.githubSync?.repo || repoName;
+
+  if (!isOpen) return null;
 
   return (
     <AccessibleModal
