@@ -18,6 +18,7 @@ import { exportProjectAsZip } from './utils/zipExport';
 import { readJsonResponse, jsonFallbackError } from './utils/apiResponse';
 import { getDbItem, setDbItem } from './lib/dbStorage';
 import { AiConfig, getAiConfig, requestAgentOrder } from './lib/aiClient';
+import { getGithubPat } from './lib/secretStorage';
 
 const STORAGE_KEY_PROJECTS = 'codesquad_projects_v1';
 const STORAGE_KEY_CHATS = 'codesquad_agent_chats_v1';
@@ -110,7 +111,7 @@ export default function App() {
   // Trigger auto-commit to GitHub feature branch
   const triggerAutoCommit = useCallback((targetProject: Project, reason: string) => {
     const config = targetProject.githubSync;
-    const token = localStorage.getItem('codesquad_github_pat_v1') || '';
+    const token = getGithubPat();
     
     if (!config || !config.autoCommit || !config.repo || !token.trim()) {
       return;

@@ -1,3 +1,5 @@
+import { clearGithubPat } from './secretStorage';
+
 const SESSION_STORAGE_KEY = 'devsync_session_token';
 const SESSION_HEADER = 'X-DevSync-Session';
 
@@ -142,5 +144,24 @@ const sessionAwareFetch: typeof window.fetch = async (input: RequestInfo | URL, 
 
   return first;
 };
+
+// Revoke the current session server-side and clear local session + PAT material.
+export async function logoutSession(): Promise<void> {
+  const token = readStoredToken();
+  try {
+    await originalFetch('/api/session/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: token
+        ? { [SESSION_HEADER]: token, Accept: 'application/json' }
+        : { Accept: 'application/json' },
+    });
+  } catch {
+    // best-effort: still clear local state below
+  }
+  clearStoredToken();
+  sessionPromise = null;
+  clearGithubPat();
+}
 
 window.fetch = sessionAwareFetch;

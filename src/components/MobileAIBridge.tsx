@@ -75,6 +75,7 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
   const [aiAdvice, setAiAdvice] = useState('');
   const [editedCode, setEditedCode] = useState('');
   const [submittedStatus, setSubmittedStatus] = useState(false);
+  const [accessUrl, setAccessUrl] = useState<{ library: string; raw: string }>({ library: '', raw: '' });
 
   // Smart Paste parser state
   const [pasteBuffer, setPasteBuffer] = useState('');
@@ -108,6 +109,34 @@ export const MobileAIBridge: React.FC<MobileAIBridgeProps> = ({
       setEditedCode(file.content);
     }
   }, [selectedFilePath, project.files]);
+
+  // Mint a signed short-TTL access token so external contributors can reach the
+  // (now owner-gated) library/raw endpoints without holding a session.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/projects/${encodeURIComponent(project.id)}/access-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ttlMs: 24 * 60 * 60 * 1000 }),
+        });
+        const data = await readJsonResponse(res);
+        if (cancelled || !res.ok || !data?.token) return;
+        const origin = window.location.origin;
+        const t = encodeURIComponent(data.token);
+        setAccessUrl({
+          library: `${origin}/library/${project.id}?token=${t}`,
+          raw: `${origin}/library/${project.id}/raw?token=${t}`,
+        });
+      } catch {
+        // token unavailable; fall back to plain URLs
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [project.id]);
 
   const handleSpawnE2B = async () => {
     setIsSpawningE2B(true);
@@ -212,8 +241,8 @@ curl -X PUT "${url}/src/index.ts" \\
   };
 
   const publicOrigin = window.location.origin;
-  const libraryUrl = `${publicOrigin}/library/${project.id}`;
-  const rawUrl = `${publicOrigin}/library/${project.id}/raw`;
+  const libraryUrl = accessUrl.library || `${publicOrigin}/library/${project.id}`;
+  const rawUrl = accessUrl.raw || `${publicOrigin}/library/${project.id}/raw`;
 
   const mobileAIPrompt = `Hey! I want you to review and inspect my code library for "${project.name}" (${project.type === 'android-apk' ? 'Android Kotlin APK' : 'Web Project'}).
 Please check this public URL:

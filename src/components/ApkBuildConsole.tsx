@@ -21,6 +21,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Project } from '../types';
+import { getGithubPat } from '../lib/secretStorage';
 
 interface ApkBuildConsoleProps {
   project: Project;
@@ -63,13 +64,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   // GitHub Actions real APK build state
-  const [ghToken] = useState(() => {
-    try {
-      return localStorage.getItem('codesquad_github_pat_v1') || '';
-    } catch {
-      return '';
-    }
-  });
+  const [ghToken] = useState(() => getGithubPat());
   const [repoOwner, setRepoOwner] = useState(project.githubSync?.owner || '');
   const [repoName, setRepoName] = useState(project.githubSync?.repo || '');
   const [repoBranch, setRepoBranch] = useState(project.githubSync?.branch || 'main');
@@ -87,11 +82,7 @@ export const ApkBuildConsole: React.FC<ApkBuildConsoleProps> = ({
 
   const resolveGithubToken = () => {
     if (ghToken.trim()) return ghToken.trim();
-    try {
-      return (localStorage.getItem('codesquad_github_pat_v1') || '').trim();
-    } catch {
-      return '';
-    }
+    return getGithubPat().trim();
   };
 
   const stopPolling = () => {

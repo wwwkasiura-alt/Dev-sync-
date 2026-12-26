@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
@@ -11,23 +12,41 @@ import {
   parseAssistantResponse,
 } from './src/lib/aiPrompt.js';
 import {
+  destroySession,
   ensureSession,
+  getSessionToken,
   rateLimit,
   requireSameOrigin,
   requireSession,
   securityHeaders,
+  SESSION_COOKIE,
 } from './server/security.js';
+import { normalizeBaseUrl, safeFetch } from './server/ssrf.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Trust exactly one proxy hop (the hosting/preview proxy in front of this app).
+// NOTE: rate limiting keys on the session token when present (hard to spoof) and
+// falls back to req.ip otherwise. X-Forwarded-For is only spoofable if this server
+// is exposed directly (bypassing the proxy); behind the intended proxy, req.ip is
+// the real client. Per-account rate limiting lands with auth in P1.
 app.set('trust proxy', 1);
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 app.use(securityHeaders(process.env.NODE_ENV === 'production'));
+
+// Wrap async route handlers so rejections flow to the central error middleware
+// instead of leaking err.message (hostnames/paths) to the client.
+type AsyncHandler = (req: express.Request, res: express.Response, next: express.NextFunction) => Promise<void>;
+const asyncHandler =
+  (fn: AsyncHandler): express.RequestHandler =>
+  (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
 
 // Lightweight abuse protection for the no-login local-first app.
 const shareReadLimiter = rateLimit('share-read', 60, 60_000);
@@ -35,6 +54,14 @@ const shareImportLimiter = rateLimit('share-import', 30, 60 * 60 * 1000);
 const bridgeSubmitLimiter = rateLimit('bridge-submit', 30, 60_000);
 
 app.get('/api/session', rateLimit('session', 120, 60_000), ensureSession);
+
+// Revoke the current session (logout). Clears the in-memory session and cookie.
+app.post('/api/session/logout', (req, res) => {
+  const token = getSessionToken(req);
+  if (token) destroySession(token);
+  res.clearCookie(SESSION_COOKIE, { path: '/', sameSite: 'lax', httpOnly: true, secure: req.secure });
+  res.json({ success: true });
+});
 app.use('/api/code', requireSession, requireSameOrigin, rateLimit('code', 30, 60_000));
 app.use('/api/agents', requireSession, requireSameOrigin, rateLimit('agents', 60, 60_000));
 app.use('/api/github', requireSession, requireSameOrigin, rateLimit('github', 80, 60_000));
@@ -106,12 +133,92 @@ function persistProjectShareStore() {
 loadProjectShareStore();
 
 function generateShareCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No confusing chars
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 31 unambiguous chars
+  const limit = 256 - (256 % chars.length); // 248 — largest multiple of 31 <= 256 (avoids modulo bias)
   let code = '';
-  for (let i = 0; i < 12; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+  while (code.length < 12) {
+    const bytes = crypto.randomBytes(12);
+    for (let i = 0; i < bytes.length && code.length < 12; i += 1) {
+      if (bytes[i] < limit) {
+        code += chars[bytes[i] % chars.length];
+      }
+    }
   }
   return code;
+}
+
+// --- P0 security: project ownership + signed short-TTL access tokens ---
+// Locks the previously-unauthenticated library readers (/library/:id/raw,
+// /api/public/project-context/:id, SSR /library/:id) behind owner-session or a
+// signed token, so one user's synced project is no longer world-readable.
+const projectOwners: Record<string, string> = {};
+const PROJECT_TOKEN_SECRET = crypto.randomBytes(32);
+const PROJECT_TOKEN_DEFAULT_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const PROJECT_TOKEN_MAX_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (bridge share links)
+
+function createProjectToken(projectId: string, ttlMs = PROJECT_TOKEN_DEFAULT_TTL_MS): string {
+  const safeId = String(projectId || '');
+  const ttl = Math.min(Math.max(Number(ttlMs) || PROJECT_TOKEN_DEFAULT_TTL_MS, 60_000), PROJECT_TOKEN_MAX_TTL_MS);
+  const exp = Date.now() + ttl;
+  const nonce = crypto.randomBytes(8).toString('hex');
+  const payload = `${safeId}.${exp}.${nonce}`;
+  const sig = crypto.createHmac('sha256', PROJECT_TOKEN_SECRET).update(payload).digest('base64url');
+  return `${exp}.${nonce}.${sig}`;
+}
+
+function verifyProjectToken(token: unknown, projectId: string): boolean {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Date.now()) return false;
+  const payload = `${String(projectId || '')}.${exp}.${nonce}`;
+  const expected = crypto.createHmac('sha256', PROJECT_TOKEN_SECRET).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expected);
+  if (sigBuf.length !== expectedBuf.length) return false;
+  try {
+    return crypto.timingSafeEqual(sigBuf, expectedBuf);
+  } catch {
+    return false;
+  }
+}
+
+function hasProjectAccess(req: express.Request, projectId: string): boolean {
+  const ownerSession = projectOwners[String(projectId || '')];
+  if (ownerSession && ownerSession === getSessionToken(req)) return true;
+  const token = String(req.query.token || req.header('x-project-token') || '');
+  if (token && verifyProjectToken(token, projectId)) return true;
+  return false;
+}
+
+// --- P0 security: bound guest-submission memory (public endpoints) ---
+const MAX_PATCH_CONTENT_BYTES = 256 * 1024; // 256KB per patch
+const MAX_SUBMISSION_COMMENT_CHARS = 4000;
+const MAX_SUBMISSIONS_PER_PROJECT = 200;
+
+function pushGuestSubmission(
+  projectId: string,
+  submission: any
+): { ok: boolean; error?: string; status?: number } {
+  if (typeof submission.newContent !== 'string' || submission.newContent.length > MAX_PATCH_CONTENT_BYTES) {
+    return { ok: false, error: `Patch content too large (max ${Math.floor(MAX_PATCH_CONTENT_BYTES / 1024)}KB).`, status: 413 };
+  }
+  if (typeof submission.comment === 'string' && submission.comment.length > MAX_SUBMISSION_COMMENT_CHARS) {
+    return { ok: false, error: 'Comment too long.', status: 400 };
+  }
+  if (typeof submission.filePath !== 'string' || submission.filePath.length > 500) {
+    return { ok: false, error: 'Invalid file path.', status: 400 };
+  }
+  if (!guestSubmissionsStore[projectId]) {
+    guestSubmissionsStore[projectId] = [];
+  }
+  const list = guestSubmissionsStore[projectId];
+  if (list.length >= MAX_SUBMISSIONS_PER_PROJECT) {
+    list.splice(0, list.length - MAX_SUBMISSIONS_PER_PROJECT + 1);
+  }
+  list.push(submission);
+  return { ok: true };
 }
 
 function normalizeShareCode(value: unknown): string {
@@ -154,27 +261,6 @@ type AiRequestConfig = {
 
 const DEFAULT_AI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_AI_MODEL = 'gpt-4o-mini';
-
-function normalizeBaseUrl(value: string): string {
-  const trimmed = value.trim().replace(/\/+$/, '');
-  const parsed = new URL(trimmed);
-  if (parsed.protocol !== 'https:') {
-    throw new Error('AI base URL must use HTTPS');
-  }
-  const host = parsed.hostname.toLowerCase();
-  const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1'];
-  const isPrivate =
-    blockedHosts.includes(host) ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal');
-  if (isPrivate) {
-    throw new Error('Private or local AI base URLs are not allowed');
-  }
-  return trimmed;
-}
 
 function getAiConfig(req: express.Request): AiRequestConfig | null {
   const apiKey = String(req.header('x-ai-api-key') || '').trim();
@@ -288,7 +374,7 @@ app.post('/api/agents/test', async (req, res) => {
     const timeout = setTimeout(() => controller.abort(), 15000);
     let upstream: Response;
     try {
-      upstream = await fetch(`${aiConfig.baseUrl}/models`, {
+      upstream = await safeFetch(`${aiConfig.baseUrl}/models`, {
         headers: { Authorization: `Bearer ${aiConfig.apiKey}` },
         signal: controller.signal,
       });
@@ -296,9 +382,8 @@ app.post('/api/agents/test', async (req, res) => {
       clearTimeout(timeout);
     }
     if (!upstream.ok && upstream.status !== 404) {
-      const body = await upstream.text();
       res.status(upstream.status === 401 || upstream.status === 403 ? 401 : 502).json({
-        error: `Provider rejected the key (${upstream.status}): ${body.slice(0, 300)}`,
+        error: 'AI provider rejected the request. Check your API key, model, and base URL.',
       });
       return;
     }
@@ -310,7 +395,7 @@ app.post('/api/agents/test', async (req, res) => {
 });
 
 // Multi-Agent Squad Order Endpoint
-app.post('/api/agents/order', async (req, res) => {
+app.post('/api/agents/order', async (req, res, next) => {
   const { order, targetAgent = 'all', projectContext, conversationHistory = [] } = req.body;
 
   if (!order || typeof order !== 'string') {
@@ -340,7 +425,7 @@ app.post('/api/agents/order', async (req, res) => {
     const timeout = setTimeout(() => controller.abort(), 45000);
     let upstream: Response;
     try {
-      upstream = await fetch(`${aiConfig.baseUrl}/chat/completions`, {
+      upstream = await safeFetch(`${aiConfig.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -393,9 +478,12 @@ app.post('/api/agents/order', async (req, res) => {
 
     res.json(parsed);
   } catch (err: any) {
-    const message = err?.name === 'AbortError' ? 'AI provider timeout after 45 seconds' : err.message || 'AI request failed';
-    console.error('AI provider call failed:', message);
-    res.status(502).json({ error: message });
+    if (err?.name === 'AbortError') {
+      res.status(504).json({ error: 'AI provider timed out after 45 seconds' });
+      return;
+    }
+    console.error('AI provider call failed:', err);
+    next(err);
   }
 });
 
@@ -403,7 +491,7 @@ app.post('/api/agents/order', async (req, res) => {
 app.get('/api/public/project-context/:projectId', (req, res) => {
   const { projectId } = req.params;
   const project = sharedProjectsStore[projectId];
-  if (!project) {
+  if (!project || !hasProjectAccess(req, projectId)) {
     res.status(404).json({ error: 'Project context not found. Open the project in the studio first.' });
     return;
   }
@@ -439,10 +527,11 @@ app.post('/api/public/submit-patch/:projectId', (req, res) => {
     status: 'pending',
   };
 
-  if (!guestSubmissionsStore[projectId]) {
-    guestSubmissionsStore[projectId] = [];
+  const pushResult = pushGuestSubmission(projectId, submission);
+  if (!pushResult.ok) {
+    res.status(pushResult.status || 400).json({ error: pushResult.error });
+    return;
   }
-  guestSubmissionsStore[projectId].push(submission);
 
   res.json({
     success: true,
@@ -1449,13 +1538,13 @@ app.post('/api/projects/sync', (req, res) => {
     return;
   }
   sharedProjectsStore[project.id] = project;
-  sharedProjectsStore['latest'] = project;
+  projectOwners[project.id] = getSessionToken(req);
   res.json({ success: true, id: project.id, filesCount: project.files?.length || 0 });
 });
 
 app.get('/api/projects/:id', (req, res) => {
   const { id } = req.params;
-  const project = sharedProjectsStore[id] || (id === 'latest' ? sharedProjectsStore['latest'] : null);
+  const project = sharedProjectsStore[id];
   if (!project) {
     res.status(404).json({ error: 'Project not found in shared cache' });
     return;
@@ -1463,11 +1552,39 @@ app.get('/api/projects/:id', (req, res) => {
   res.json({ project });
 });
 
+// Mint a signed short-TTL access token for a project (owner only). Used by the
+// Mobile AI Bridge to hand external contributors time-limited read access.
+app.post('/api/projects/:id/access-token', (req, res) => {
+  const { id } = req.params;
+  const project = sharedProjectsStore[id];
+  if (!project) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+  const ownerSession = projectOwners[id];
+  const requester = getSessionToken(req);
+  if (!ownerSession || ownerSession !== requester) {
+    res.status(403).json({ error: 'Only the project owner can mint access tokens.' });
+    return;
+  }
+  const ttlMs = Number(req.body?.ttlMs) || PROJECT_TOKEN_DEFAULT_TTL_MS;
+  const token = createProjectToken(id, ttlMs);
+  const boundedTtl = Math.min(Math.max(ttlMs, 60_000), PROJECT_TOKEN_MAX_TTL_MS);
+  res.json({ token, expiresAt: Date.now() + boundedTtl });
+});
+
 // Repository Share Code Endpoints
 app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (req, res) => {
   const { projectId, expiresInHours = 168, project: providedProject } = req.body || {}; // Default 7 days
   if (!projectId) {
     res.status(400).json({ error: 'Project ID is required' });
+    return;
+  }
+  // P0 security: only the owner may share/overwrite a project (prevents cross-user poisoning).
+  const requesterSession = getSessionToken(req);
+  const existingOwner = projectOwners[projectId];
+  if (existingOwner && existingOwner !== requesterSession) {
+    res.status(403).json({ error: 'You do not own this project.' });
     return;
   }
   const sourceProject =
@@ -1486,7 +1603,7 @@ app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (r
   }
   if (providedProject && providedProject.id === projectId) {
     sharedProjectsStore[projectId] = providedProject;
-    sharedProjectsStore['latest'] = providedProject;
+    projectOwners[projectId] = getSessionToken(req);
   }
 
   const safeHours = Math.min(Math.max(Number(expiresInHours) || 168, 1), 720);
@@ -1626,13 +1743,16 @@ app.post('/api/bridge/submit', (req, res) => {
     status: 'pending' as const,
   };
 
-  if (!guestSubmissionsStore[projectId]) {
-    guestSubmissionsStore[projectId] = [];
+  const pushResult = pushGuestSubmission(projectId, submission);
+  if (!pushResult.ok) {
+    res.status(pushResult.status || 400).json({ error: pushResult.error });
+    return;
   }
-  guestSubmissionsStore[projectId].push(submission);
 
   if (req.is('application/x-www-form-urlencoded')) {
-    res.redirect(303, `/library/${encodeURIComponent(projectId)}?submitted=1`);
+    const token = String(req.query.token || req.body?.token || '');
+    const suffix = token ? `&token=${encodeURIComponent(token)}` : '';
+    res.redirect(303, `/library/${encodeURIComponent(projectId)}?submitted=1${suffix}`);
     return;
   }
 
@@ -1654,14 +1774,11 @@ app.delete('/api/bridge/submissions/:projectId/:submissionId', (req, res) => {
 
 // Plain Text / Markdown Raw Library endpoint for Claude, ChatGPT, and AI web crawlers
 app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw'], (req, res) => {
-  const id = req.params.id || 'latest';
-  const project = sharedProjectsStore[id] || (id === 'latest' ? sharedProjectsStore['latest'] : undefined);
+  const id = req.params.id;
+  const project = id ? sharedProjectsStore[id] : undefined;
 
-  if (!project) {
-    res.type('text/plain').send(`# DevSync - Shared Repository Library
-Status: No project currently active in memory.
-Please open the studio at ${req.protocol}://${req.get('host')} to select or create a project.
-`);
+  if (!project || !hasProjectAccess(req, id)) {
+    res.status(404).type('text/plain').send('Not found.');
     return;
   }
 
@@ -1689,11 +1806,11 @@ Please open the studio at ${req.protocol}://${req.get('host')} to select or crea
 
 // Server-Rendered HTML Library View (Never shows white screen even without JavaScript)
 app.get(['/library', '/library/:id'], (req, res) => {
-  const id = req.params.id || 'latest';
-  const project = sharedProjectsStore[id] || (id === 'latest' ? sharedProjectsStore['latest'] : undefined);
+  const id = req.params.id;
+  const project = id ? sharedProjectsStore[id] : undefined;
 
-  if (!project) {
-    res.type('html').send(`<!DOCTYPE html>
+  if (!project || !hasProjectAccess(req, id)) {
+    res.status(404).type('html').send(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -1847,7 +1964,7 @@ app.get('/api/e2b/status', (req, res) => {
   });
 });
 
-app.post('/api/e2b/spawn', async (req, res) => {
+app.post('/api/e2b/spawn', async (req, res, next) => {
   try {
     const apiKey = String(req.header('x-e2b-api-key') || '').trim();
     if (!apiKey) {
@@ -2102,6 +2219,7 @@ with ThreadingHTTPServer(("", PORT), RestFileHandler) as httpd:
       publicHost,
       spawnedAt: Date.now(),
       filesCount: project.files.length,
+      ownerSession: getSessionToken(req),
     };
 
     res.json({
@@ -2113,18 +2231,17 @@ with ThreadingHTTPServer(("", PORT), RestFileHandler) as httpd:
     });
   } catch (err: any) {
     console.error('E2B Sandbox Spawn Error:', err);
-    res.status(500).json({
-      error: err?.message || 'Failed to spawn E2B Cloud Sandbox',
-    });
+    next(err);
   }
 });
 
 // Pull edited files back from E2B Sandbox into DevSync Workspace
-app.post('/api/e2b/pull-changes', async (req, res) => {
+app.post('/api/e2b/pull-changes', async (req, res, next) => {
   try {
     const { projectId } = req.body;
     const instance = activeE2BSandboxes[projectId];
-    if (!instance || !instance.sandbox) {
+    const ownerSession = getSessionToken(req);
+    if (!instance || !instance.sandbox || instance.ownerSession !== ownerSession) {
       res.status(404).json({ error: 'Active E2B Sandbox not found. Please spawn one first.' });
       return;
     }
@@ -2178,11 +2295,12 @@ app.post('/api/e2b/pull-changes', async (req, res) => {
       pulledAt: Date.now(),
     });
   } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Failed to pull changes from E2B' });
+    console.error('E2B pull-changes error:', err);
+    next(err);
   }
 });
 
-app.post('/api/e2b/execute', async (req, res) => {
+app.post('/api/e2b/execute', async (req, res, next) => {
   try {
     const { projectId, command } = req.body || {};
     if (typeof projectId !== 'string' || !projectId) {
@@ -2194,7 +2312,8 @@ app.post('/api/e2b/execute', async (req, res) => {
       return;
     }
     const instance = activeE2BSandboxes[projectId];
-    if (!instance || !instance.sandbox) {
+    const ownerSession = getSessionToken(req);
+    if (!instance || !instance.sandbox || instance.ownerSession !== ownerSession) {
       res.status(404).json({ error: 'Active E2B Sandbox not found. Please spawn one first.' });
       return;
     }
@@ -2206,12 +2325,24 @@ app.post('/api/e2b/execute', async (req, res) => {
       exitCode: result.exitCode,
     });
   } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Execution error' });
+    console.error('E2B execute error:', err);
+    next(err);
   }
 });
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Unknown API route: ${req.method} ${req.originalUrl}` });
+});
+
+// Central error handler: log the real error server-side, return a generic message
+// so internal hostnames/paths/stack details never reach the client.
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error('[server error]', req.method, req.originalUrl, err);
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+  res.status(500).json({ error: 'Internal server error' });
 });
 
 // Start the server with Vite middleware or static serving

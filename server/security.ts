@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 
-const SESSION_COOKIE = 'devsync_session';
+export const SESSION_COOKIE = 'devsync_session';
 const SESSION_HEADER = 'x-devsync-session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_SESSIONS = 5000;
@@ -103,6 +103,12 @@ export function requireSession(req: Request, res: Response, next: NextFunction) 
   next();
 }
 
+// Revoke a session token (logout). Removes it from the in-memory store so it can
+// no longer be used, even if the cookie/header still carries it.
+export function destroySession(token: string): void {
+  if (token) sessions.delete(token);
+}
+
 export function rateLimit(name: string, max: number, windowMs: number) {
   return (req: Request, res: Response, next: NextFunction) => {
     const identity = getSessionToken(req) || req.ip || 'unknown';
@@ -141,7 +147,10 @@ export function requireSameOrigin(req: Request, res: Response, next: NextFunctio
 
   const origin = req.header('origin');
   if (!origin) {
-    next();
+    // P0 CSRF defense: state-changing requests must present a same-origin Origin.
+    // Browsers send Origin on same-origin POST/PUT/DELETE, so this only blocks
+    // non-browser / origin-stripped callers.
+    res.status(403).json({ error: 'Missing Origin header on state-changing request' });
     return;
   }
 
@@ -178,11 +187,11 @@ export function securityHeaders(production: boolean) {
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob:",
           "font-src 'self' data:",
-          "connect-src 'self' https: ws: wss:",
+          "connect-src 'self'",
           "object-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",
-          'frame-ancestors *',
+          "frame-ancestors 'self'",
         ].join('; ')
       );
       if (req.secure) {

@@ -37,6 +37,7 @@ import { copyToClipboard } from '../utils/clipboard';
 import { executeWithRetry } from '../utils/githubRetry';
 import { AccessibleModal } from './ui/AccessibleModal';
 import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
+import { getGithubPat, setGithubPat, clearGithubPat, isGithubPatRemembered } from '../lib/secretStorage';
 
 interface GitHubSyncCenterProps {
   isOpen: boolean;
@@ -54,7 +55,6 @@ interface RemoteBranch {
   protected?: boolean;
 }
 
-const STORAGE_KEY_GITHUB_TOKEN = 'codesquad_github_pat_v1';
 const STORAGE_KEY_GITHUB_USER = 'codesquad_github_user_v1';
 
 export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
@@ -72,8 +72,9 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
 
   // Token & Authenticated User
   const [token, setToken] = useState(() => {
-    return localStorage.getItem(STORAGE_KEY_GITHUB_TOKEN) || '';
+    return getGithubPat();
   });
+  const [rememberPat, setRememberPat] = useState(() => isGithubPatRemembered());
   const [user, setUser] = useState<GitHubUser | null>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_GITHUB_USER);
@@ -244,7 +245,7 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
 
       setUser(verifiedUserData);
       onUserChange?.(verifiedUserData);
-      localStorage.setItem(STORAGE_KEY_GITHUB_TOKEN, inputToken.trim());
+      setGithubPat(inputToken.trim(), rememberPat);
       localStorage.setItem(STORAGE_KEY_GITHUB_USER, JSON.stringify(verifiedUserData));
 
       // Load repos
@@ -272,7 +273,7 @@ export const GitHubSyncCenter: React.FC<GitHubSyncCenterProps> = ({
     setUserRepos([]);
     setBranches([]);
     setRecentCommits([]);
-    localStorage.removeItem(STORAGE_KEY_GITHUB_TOKEN);
+    clearGithubPat();
     localStorage.removeItem(STORAGE_KEY_GITHUB_USER);
   };
 
@@ -857,6 +858,16 @@ git push -u origin ${branch || 'main'}`;
                   <span>{isVerifying ? 'Connecting...' : 'Connect Account'}</span>
                 </button>
               </div>
+
+              <label className="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberPat}
+                  onChange={(e) => setRememberPat(e.target.checked)}
+                  className="h-3 w-3 rounded border-slate-700 bg-slate-950 accent-purple-600"
+                />
+                <span>Remember this token on this device (stored persistently)</span>
+              </label>
 
               {authError && (
                 <div className="text-[11px] text-purple-400 flex items-center gap-1">
