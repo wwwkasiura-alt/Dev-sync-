@@ -5,7 +5,8 @@ import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import JSZip from 'jszip';
 import dotenv from 'dotenv';
-import { executeCode, runLanguageCapabilityMatrix } from './server/executionEngine.js';
+import { executeInSandbox } from './server/sandboxRunner.js';
+import { getLanguageMatrix } from './server/languageMatrix.js';
 import {
   buildAssistantPrompt,
   extractProviderText,
@@ -15,6 +16,7 @@ import {
   destroySession,
   ensureSession,
   getSessionToken,
+  PublicError,
   rateLimit,
   requireSameOrigin,
   requireSession,
@@ -53,7 +55,7 @@ const shareReadLimiter = rateLimit('share-read', 60, 60_000);
 const shareImportLimiter = rateLimit('share-import', 30, 60 * 60 * 1000);
 const bridgeSubmitLimiter = rateLimit('bridge-submit', 30, 60_000);
 
-app.get('/api/session', rateLimit('session', 120, 60_000), ensureSession);
+app.get('/api/session', rateLimit('session', 30, 60_000), ensureSession);
 
 // Revoke the current session (logout). Clears the in-memory session and cookie.
 app.post('/api/session/logout', (req, res) => {
@@ -283,8 +285,11 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Universal Multi-Language Code Execution API
-app.post('/api/code/execute', async (req, res) => {
+// Universal Multi-Language Code Execution API.
+// P0 security: execution happens ONLY inside E2B cloud sandboxes. There is no
+// host execution path and no fallback — a missing/invalid E2B key yields a
+// generic 503 through the central error middleware. Never re-add host exec.
+app.post('/api/code/execute', asyncHandler(async (req, res) => {
   const { code, language = 'python', stdin = '', filePath, timeoutMs = 12000 } = req.body || {};
   const allowedLanguages = new Set([
     'python', 'python3', 'py', 'javascript', 'js', 'node', 'nodejs',
@@ -317,41 +322,34 @@ app.post('/api/code/execute', async (req, res) => {
   }
   const safeTimeout = Math.min(Math.max(Number(timeoutMs) || 12000, 1000), 15_000);
 
-  try {
-    const result = await executeCode({
-      code,
-      language: normalizedLanguage,
-      stdin,
-      filePath,
-      timeoutMs: safeTimeout,
-    });
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({
-      error: err.message || 'Execution error',
-      stdout: '',
-      stderr: err.message || 'Execution failed',
-      exitCode: 1,
-      executionTimeMs: 0,
-      language: normalizedLanguage,
-      status: 'error',
-    });
+  // HTML previews render client-side and need no sandbox.
+  const isPreviewOnly = ['html', 'htm', 'web', 'css'].includes(normalizedLanguage);
+  const apiKey = String(req.header('x-e2b-api-key') || '').trim();
+  if (!isPreviewOnly && !apiKey) {
+    throw new PublicError(503, 'Sandbox not configured. Add your E2B API key in Settings to run code.');
   }
-});
 
-// Universal Language Capability Matrix Probe API
-app.get('/api/code/matrix-probe', async (req, res) => {
-  try {
-    const matrix = await runLanguageCapabilityMatrix();
-    res.json({
-      matrix,
-      timestamp: Date.now(),
-      totalLanguages: matrix.length,
-      passedCount: matrix.filter((m) => m.testStatus === 'passed').length,
-    });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to probe language matrix' });
-  }
+  const result = await executeInSandbox({
+    code,
+    language: normalizedLanguage,
+    stdin,
+    filePath,
+    timeoutMs: safeTimeout,
+    apiKey,
+    ownerSession: getSessionToken(req),
+  });
+  res.json(result);
+}));
+
+// Language Capability Matrix (static curated list of E2B sandbox support)
+app.get('/api/code/matrix-probe', (req, res) => {
+  const matrix = getLanguageMatrix();
+  res.json({
+    matrix,
+    timestamp: Date.now(),
+    totalLanguages: matrix.length,
+    passedCount: matrix.filter((m) => m.testStatus === 'passed').length,
+  });
 });
 
 // BYOK AI connection probe
@@ -582,7 +580,8 @@ app.post('/api/github/verify', async (req, res) => {
       bio: userData.bio || '',
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to connect to GitHub API' });
+    console.error('[github] verify failed:', err);
+    res.status(500).json({ error: 'Failed to connect to GitHub API' });
   }
 });
 
@@ -621,7 +620,8 @@ app.post('/api/github/branches', async (req, res) => {
 
     res.json({ branches });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Error fetching branches' });
+    console.error('[github] branches failed:', err);
+    res.status(500).json({ error: 'Error fetching branches' });
   }
 });
 
@@ -687,7 +687,8 @@ app.post('/api/github/branches/create', async (req, res) => {
       message: `Branch '${cleanBranch}' created successfully from '${sourceBranch}'`,
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Error creating branch' });
+    console.error('[github] create branch failed:', err);
+    res.status(500).json({ error: 'Error creating branch' });
   }
 });
 
@@ -756,7 +757,8 @@ app.post('/api/github/branches/merge', async (req, res) => {
       message: `Successfully merged '${headBranch}' into '${baseBranch}'!`,
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Error merging branches' });
+    console.error('[github] merge failed:', err);
+    res.status(500).json({ error: 'Error merging branches' });
   }
 });
 
@@ -853,7 +855,8 @@ app.post('/api/github/branch-pull', async (req, res) => {
       filesCount: files.length,
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to pull branch code' });
+    console.error('[github] pull failed:', err);
+    res.status(500).json({ error: 'Failed to pull branch code' });
   }
 });
 
@@ -897,7 +900,8 @@ app.post('/api/github/user-repos', async (req, res) => {
 
     res.json({ repos });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Error fetching user repositories' });
+    console.error('[github] user repos failed:', err);
+    res.status(500).json({ error: 'Error fetching user repositories' });
   }
 });
 
@@ -936,7 +940,8 @@ app.post('/api/github/repo-commits', async (req, res) => {
 
     res.json({ commits });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Error fetching commits' });
+    console.error('[github] commits failed:', err);
+    res.status(500).json({ error: 'Error fetching commits' });
   }
 });
 
@@ -1065,7 +1070,8 @@ app.post('/api/github/import-repo', async (req, res) => {
     });
   } catch (err: any) {
     console.error('Import repo error:', err);
-    res.status(500).json({ error: err.message || 'Failed to import repository from GitHub' });
+    console.error('[github] import failed:', err);
+    res.status(500).json({ error: 'Failed to import repository from GitHub' });
   }
 });
 
@@ -1284,7 +1290,8 @@ app.post('/api/github/push', async (req, res) => {
     });
   } catch (err: any) {
     console.error('GitHub push error:', err);
-    res.status(500).json({ error: err.message || 'Server error pushing to GitHub' });
+    console.error('[github] push failed:', err);
+    res.status(500).json({ error: 'Server error pushing to GitHub' });
   }
 });
 
@@ -1417,7 +1424,8 @@ app.post('/api/github/apk-build', async (req, res) => {
       message: 'APK build queued on GitHub Actions.',
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to start APK build' });
+    console.error('[github] apk build start failed:', err);
+    res.status(500).json({ error: 'Failed to start APK build' });
   }
 });
 
@@ -1455,7 +1463,8 @@ app.post('/api/github/apk-build/status', async (req, res) => {
       updatedAt: run.updated_at,
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to fetch APK build status' });
+    console.error('[github] apk build status failed:', err);
+    res.status(500).json({ error: 'Failed to fetch APK build status' });
   }
 });
 
@@ -1525,7 +1534,8 @@ app.post('/api/github/apk-build/artifact', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.send(apkBuffer);
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to download APK artifact' });
+    console.error('[github] apk artifact download failed:', err);
+    res.status(500).json({ error: 'Failed to download APK artifact' });
   }
 });
 
@@ -1554,7 +1564,7 @@ app.get('/api/projects/:id', (req, res) => {
 
 // Mint a signed short-TTL access token for a project (owner only). Used by the
 // Mobile AI Bridge to hand external contributors time-limited read access.
-app.post('/api/projects/:id/access-token', (req, res) => {
+app.post('/api/projects/:id/access-token', rateLimit('project-token', 20, 60_000), (req, res) => {
   const { id } = req.params;
   const project = sharedProjectsStore[id];
   if (!project) {
@@ -2335,11 +2345,16 @@ app.use('/api', (req, res) => {
 });
 
 // Central error handler: log the real error server-side, return a generic message
-// so internal hostnames/paths/stack details never reach the client.
+// so internal hostnames/paths/stack details never reach the client. PublicError
+// carries a developer-authored, client-safe message and status.
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error('[server error]', req.method, req.originalUrl, err);
   if (res.headersSent) {
     next(err);
+    return;
+  }
+  if (err instanceof PublicError) {
+    res.status(err.statusCode).json({ error: err.message });
     return;
   }
   res.status(500).json({ error: 'Internal server error' });

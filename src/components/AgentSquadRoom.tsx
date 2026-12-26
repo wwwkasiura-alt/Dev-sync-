@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AgentChatMessage, AgentRole, CodePatch, Project, ExecutionResult, AgentInfo } from '../types';
 import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
+import { getE2BKey } from '../lib/secretStorage';
 
 interface AgentSquadRoomProps {
   project: Project;
@@ -57,7 +58,7 @@ export const AgentSquadRoom: React.FC<AgentSquadRoomProps> = ({
     try {
       const res = await fetch('/api/code/execute', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-E2B-Api-Key': getE2BKey() },
         body: JSON.stringify({
           code: patch.newContent,
           language: ext,

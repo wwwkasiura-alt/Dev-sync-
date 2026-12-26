@@ -6,6 +6,18 @@ const SESSION_HEADER = 'x-devsync-session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_SESSIONS = 5000;
 
+// Error whose message is developer-authored and safe to expose to clients
+// (e.g. "Sandbox not configured"). Anything else is genericized by the
+// central error middleware.
+export class PublicError extends Error {
+  statusCode: number;
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = 'PublicError';
+    this.statusCode = statusCode;
+  }
+}
+
 type SessionRecord = {
   createdAt: number;
   lastSeen: number;
@@ -185,7 +197,7 @@ export function securityHeaders(production: boolean) {
           "default-src 'self'",
           "script-src 'self'",
           "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob:",
+          "img-src 'self' data: blob: https://avatars.githubusercontent.com",
           "font-src 'self' data:",
           "connect-src 'self'",
           "object-src 'none'",

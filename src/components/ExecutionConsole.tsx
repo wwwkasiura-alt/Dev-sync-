@@ -22,6 +22,7 @@ import {
 import { ExecutionResult } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
+import { getE2BKey } from '../lib/secretStorage';
 
 interface ExecutionConsoleProps {
   currentCode: string;
@@ -68,7 +69,7 @@ export const ExecutionConsole: React.FC<ExecutionConsoleProps> = ({
     try {
       const res = await fetch('/api/code/execute', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-E2B-Api-Key': getE2BKey() },
         body: JSON.stringify({
           code: currentCode,
           language: selectedLanguage,

@@ -5,12 +5,11 @@ import {
   DEFAULT_AI_BASE_URL,
   DEFAULT_AI_MODEL,
   getAiConfig,
-  getE2BKey,
   saveAiConfig,
-  saveE2BKey,
   testAiConnection,
   clearAiConfig,
 } from '../lib/aiClient';
+import { getE2BKey, setE2BKey } from '../lib/secretStorage';
 import { Project } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { AccessibleModal } from './ui/AccessibleModal';
@@ -69,7 +68,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const handleSave = () => {
     const finalConfig: AiConfig = aiEnabled ? config : { ...config, apiKey: '' };
     saveAiConfig(finalConfig);
-    saveE2BKey(e2bKey);
+    setE2BKey(e2bKey);
     onSaved?.(finalConfig);
     setStatus({ type: 'success', message: aiEnabled ? 'Settings saved in this browser only.' : 'AI disabled. Keys cleared.' });
   };
@@ -94,7 +93,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     setConfig(cleared);
     setE2bKey('');
     clearAiConfig();
-    saveE2BKey('');
+    setE2BKey('');
     setAiEnabled(false);
     onSaved?.(cleared);
     setStatus({ type: 'idle', message: 'Keys cleared from this browser.' });

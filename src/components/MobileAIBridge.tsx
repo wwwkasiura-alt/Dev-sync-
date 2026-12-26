@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { Project, GuestSubmission } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
-import { getE2BKey } from '../lib/aiClient';
+import { getE2BKey } from '../lib/secretStorage';
 import { readJsonResponse, jsonFallbackError } from '../utils/apiResponse';
 
 interface MobileAIBridgeProps {
