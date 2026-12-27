@@ -39,7 +39,7 @@ export function calculateBackoffDelay(
   useJitter: boolean = true,
   maxDelayMs: number = 30000
 ): number {
-  let calculated = baseDelayMs;
+  let calculated: number;
 
   switch (strategy) {
     case 'exponential':
@@ -155,7 +155,7 @@ export async function executeWithRetry<T>(
       const startTime = Date.now();
       while (Date.now() - startTime < nextDelayMs) {
         if (isCancelled && isCancelled()) {
-          throw new Error('Operation cancelled during retry countdown');
+          throw new Error('Operation cancelled during retry countdown', { cause: err });
         }
         const remaining = Math.max(0, nextDelayMs - (Date.now() - startTime));
         callbacks.onCountdownTick?.(remaining, attempt, maxAttempts);

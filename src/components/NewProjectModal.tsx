@@ -34,7 +34,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
     const projectId = name.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Date.now().toString().slice(-4);
     const packageSlug = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'app';
 
-    let initialFiles = [];
+    let initialFiles: Project['files'];
     if (type === 'android-apk') {
       initialFiles = [
         {

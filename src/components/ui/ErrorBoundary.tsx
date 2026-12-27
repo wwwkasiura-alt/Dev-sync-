@@ -1,4 +1,3 @@
-// @ts-nocheck -- React 19 bundled types misresolve React.Component generics under this tsconfig; runtime is correct and the production build (esbuild) is unaffected.
 import * as React from 'react';
 
 interface ErrorBoundaryProps {

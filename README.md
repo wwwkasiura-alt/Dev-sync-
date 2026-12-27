@@ -1,0 +1,177 @@
+# DevSync
+
+**Bring-your-own-key (BYOK) code studio.** A browser-based IDE with GitHub sync,
+Android APK builds, a multi-agent AI assistant, secure repository sharing via
+unique codes, and cloud-sandboxed code execution.
+
+You bring the keys — E2B for execution, GitHub for sync, an AI provider for the
+assistant. Nothing is proxied through a vendor account, and your credentials stay
+in your browser.
+
+---
+
+## Features
+
+- **Code workspace** — multi-file editor with syntax highlighting, file tree, and
+  per-file language detection.
+- **Cloud execution** — code runs inside isolated [E2B](https://e2b.dev)
+  micro-VM sandboxes. There is **no host execution path and no fallback**.
+- **Language capability matrix** — a curated matrix of sandbox-supported
+  languages, probeable at runtime via `/api/code/matrix-probe`.
+- **GitHub sync** — import repositories, branch, commit, push, pull, and merge
+  with a personal access token.
+- **Android APK builds** — trigger remote APK builds and fetch artifacts.
+- **AI assistant** — BYOK assistant with an agent squad (architect, coder,
+  reviewer, devops) and a mobile bridge for submitting patches from a phone.
+- **Repository sharing** — publish a project under a cryptographically random
+  share code; guests can read the project and submit patches back.
+- **Persistent local storage** — projects, chats and submissions are mirrored to
+  IndexedDB with a localStorage fallback for large workspaces.
+
+---
+
+## Tech stack
+
+| Layer     | Technology                                        |
+| --------- | ------------------------------------------------- |
+| UI        | React 19, TypeScript, Tailwind CSS 4, Vite 6      |
+| Server    | Express 4, tsx (dev), esbuild (bundle)            |
+| Execution | `@e2b/code-interpreter` (cloud sandboxes)         |
+| Storage   | IndexedDB + localStorage (client), in-memory (server) |
+| Tests     | Vitest                                            |
+| Quality   | TypeScript strict ratchet, ESLint (flat config)   |
+
+---
+
+## Quick start
+
+Requires [Bun](https://bun.sh) (the project uses `bun.lock` as its only lockfile).
+
+```bash
+bun install
+cp .env.example .env   # optional; sane defaults are built in
+bun run dev            # http://localhost:3000
+```
+
+Then open **Settings** in the app and add:
+
+1. **E2B API key** — required to run code.
+2. **GitHub personal access token** — required for repo sync and APK builds.
+3. **AI provider key + base URL** — required for the assistant.
+
+Keys are stored in the browser. By default they live in `sessionStorage` and are
+cleared when the tab closes; opt in to "remember on this device" to persist them
+in `localStorage`.
+
+---
+
+## Scripts
+
+| Command             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| `bun run dev`       | Start the Express + Vite dev server on `PORT` (default 3000).        |
+| `bun run build`     | Build the client (`vite build`) and bundle the server (`dist/server.cjs`). |
+| `bun run start`     | Run the production build (`NODE_ENV=production node dist/server.cjs`). |
+| `bun run lint`      | **Full quality gate:** `tsc --noEmit` + strict ratchet + ESLint.     |
+| `bun run lint:strict` | Type-check the strict-ratchet subset only.                         |
+| `bun run lint:code` | ESLint only.                                                         |
+| `bun run test`      | Run the Vitest suite.                                                |
+| `bun run clean`     | Remove build output.                                                 |
+
+---
+
+## Configuration
+
+Server-side environment variables (see `.env.example`):
+
+| Variable      | Default         | Purpose                                              |
+| ------------- | --------------- | ---------------------------------------------------- |
+| `PORT`        | `3000`          | Port for the Express + Vite server.                  |
+| `NODE_ENV`    | `development`   | `production` serves `dist/` and enables strict headers. |
+| `DISABLE_HMR` | `false`         | Disables Vite HMR and file watching.                 |
+
+Everything else is BYOK and supplied per-request from the browser:
+
+| Credential        | Header            | Stored client-side as              |
+| ----------------- | ----------------- | ---------------------------------- |
+| E2B API key       | `x-e2b-api-key`   | `codesquad_e2b_key_v1`             |
+| AI provider key   | `x-ai-api-key`    | `codesquad_ai_api_key_v1`          |
+| GitHub PAT        | request body      | `codesquad_github_pat_v1`          |
+
+---
+
+## Architecture
+
+```
+server.ts                 Express app: routes, middleware wiring, Vite integration
+server/
+  security.ts             Sessions, same-origin checks, CSP/security headers, rate limiting
+  sandboxRunner.ts        E2B-only code execution (no host fallback, by design)
+  languageMatrix.ts       Static curated language capability matrix
+  ssrf.ts                 SSRF-safe URL normalization and fetch
+src/
+  App.tsx                 Application shell, state, debounced project sync
+  components/             UI (workspace, execution, GitHub sync, AI, settings, modals)
+  lib/                    Client libraries (apiClient, secretStorage, aiClient, dbStorage)
+  utils/                  Helpers (retry/backoff, zip export, file tree, clipboard)
+  types.ts                Shared domain types
+```
+
+The server is a single Express app. In development it mounts Vite as
+middleware; in production it serves the built client from `dist/`.
+
+---
+
+## Security model
+
+DevSync has been through a dedicated hardening pass (P0). Key properties:
+
+- **No host code execution.** User code runs only inside E2B cloud sandboxes.
+  Sandboxes are cached per owner session *and* API-key hash, so one user can
+  never land in another user's sandbox.
+- **Ownership enforced everywhere.** Cross-user access to projects, files,
+  shares and sandboxes returns `404`, not `403` — existence is never confirmed.
+- **SSRF protection.** All server-side outbound fetches go through
+  `normalizeBaseUrl` / `safeFetch`, which block loopback, link-local and
+  cloud-metadata addresses.
+- **Secrets stay client-side.** Keys are never written to server disk and are
+  session-scoped unless the user explicitly opts in to persistence.
+- **Session + origin checks.** Mutating requests require a session token and a
+  same-origin check; share codes are generated with `crypto.randomBytes`.
+- **Rate limiting** keyed on the session token where available, with a central
+  error middleware that never leaks internal messages to clients.
+
+---
+
+## Quality gates
+
+`bun run lint` runs three checks and must pass before a change is considered done:
+
+1. `tsc --noEmit` — full-project type check.
+2. `tsc -p tsconfig.strict.json` — the **strict ratchet**: `noImplicitAny`
+   enforced on `server.ts`, `server/**`, `src/lib/**`, `src/utils/**`,
+   `src/types.ts` and `vite.config.ts`.
+3. `eslint .` — flat-config ESLint (JavaScript recommended +
+   typescript-eslint recommended + react-hooks). Errors block; warnings do not.
+
+### The strict ratchet
+
+`tsconfig.strict.json` is a one-way gate. New code in the covered paths must be
+`noImplicitAny`-clean. Frontend components are migrated file by file: add a path
+to the `include` list only once it type-checks cleanly under `noImplicitAny`.
+
+---
+
+## Roadmap
+
+- **P0 (current)** — security hardening, execution isolation, quality baseline.
+- **P1** — real authentication and persistence: Better Auth, encrypted credential
+  vault, cookie-based sessions, PostgreSQL/Drizzle.
+- **P2** — GitHub-API-compatible backend (read-only first, then write), so the
+  platform can be driven by the GitHub CLI and Octokit.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

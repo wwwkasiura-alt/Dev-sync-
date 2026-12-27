@@ -294,12 +294,7 @@ Read all Kotlin files, AndroidManifest, and Gradle configs. You can also submit 
 
     // Look for ```kotlin ... ``` or ```xml ... ``` or code blocks
     const codeBlockMatch = pasteBuffer.match(/```([a-z]*)\s*([\s\S]*?)```/i);
-    let extractedCode = '';
-    if (codeBlockMatch) {
-      extractedCode = codeBlockMatch[2].trim();
-    } else {
-      extractedCode = pasteBuffer.trim();
-    }
+    const extractedCode = codeBlockMatch ? codeBlockMatch[2].trim() : pasteBuffer.trim();
 
     // Try to detect file
     let detectedPath = project.files[0]?.path || '';

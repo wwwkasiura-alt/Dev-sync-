@@ -354,7 +354,7 @@ app.get('/api/code/matrix-probe', (req, res) => {
 
 // BYOK AI connection probe
 app.post('/api/agents/test', async (req, res) => {
-  let aiConfig: AiRequestConfig | null = null;
+  let aiConfig: AiRequestConfig | null;
   try {
     aiConfig = getAiConfig(req);
   } catch (err: any) {
@@ -401,7 +401,7 @@ app.post('/api/agents/order', async (req, res, next) => {
     return;
   }
 
-  let aiConfig: AiRequestConfig | null = null;
+  let aiConfig: AiRequestConfig | null;
   try {
     aiConfig = getAiConfig(req);
   } catch (err: any) {

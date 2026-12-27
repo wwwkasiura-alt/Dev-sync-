@@ -934,7 +934,7 @@ Clean starter repository created in DevSync.
       prev.map((proj) => {
         if (proj.id !== activeProject.id) return proj;
 
-        let updatedFiles = [...proj.files];
+        const updatedFiles = [...proj.files];
 
         patches.forEach((patch) => {
           const fileIndex = updatedFiles.findIndex((f) => f.path === patch.filePath);

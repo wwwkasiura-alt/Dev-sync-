@@ -219,8 +219,8 @@ export async function executeInSandbox(options: {
   await sandbox.files.write(srcPath, code);
 
   let stdout = '';
-  let stderr = '';
-  let exitCode = 0;
+  let stderr: string;
+  let exitCode: number;
   let status: SandboxExecutionResponse['status'] = 'success';
 
   try {

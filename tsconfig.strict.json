@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noImplicitAny": true
+  },
+  "include": [
+    "server.ts",
+    "server/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/utils/**/*.ts",
+    "src/types.ts",
+    "vite.config.ts"
+  ]
+}
