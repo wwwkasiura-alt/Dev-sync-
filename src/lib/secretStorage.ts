@@ -6,6 +6,7 @@
 const PAT_KEY = 'codesquad_github_pat_v1';
 const REMEMBER_KEY = 'codesquad_github_pat_remember_v1';
 const E2B_KEY = 'codesquad_e2b_key_v1';
+const E2B_REMEMBER_KEY = 'codesquad_e2b_key_remember_v1';
 const AI_KEY = 'codesquad_ai_api_key_v1';
 const AI_REMEMBER_KEY = 'codesquad_ai_api_key_remember_v1';
 const AI_SETTINGS_KEY = 'codesquad_ai_settings_v1';
@@ -67,8 +68,9 @@ export function isGithubPatRemembered(): boolean {
   }
 }
 
-// E2B API key: sessionStorage by default (tab-scoped). A legacy localStorage key
-// is migrated to sessionStorage on first read and removed.
+// E2B API key: sessionStorage by default (tab-scoped), opt-in "remember" via
+// localStorage. A legacy localStorage key is migrated to sessionStorage on first
+// read and removed.
 export function getE2BKey(): string {
   try {
     const session = sessionStorage.getItem(E2B_KEY);
@@ -77,6 +79,7 @@ export function getE2BKey(): string {
     if (legacy) {
       sessionStorage.setItem(E2B_KEY, legacy);
       localStorage.removeItem(E2B_KEY);
+      localStorage.setItem(E2B_REMEMBER_KEY, '0');
       return legacy.trim();
     }
     return '';
@@ -85,13 +88,21 @@ export function getE2BKey(): string {
   }
 }
 
-export function setE2BKey(key: string): void {
+export function setE2BKey(key: string, remember: boolean = false): void {
   try {
     sessionStorage.removeItem(E2B_KEY);
     localStorage.removeItem(E2B_KEY);
     const trimmed = (key || '').trim();
-    if (trimmed) {
+    if (!trimmed) {
+      localStorage.setItem(E2B_REMEMBER_KEY, '0');
+      return;
+    }
+    if (remember) {
+      localStorage.setItem(E2B_KEY, trimmed);
+      localStorage.setItem(E2B_REMEMBER_KEY, '1');
+    } else {
       sessionStorage.setItem(E2B_KEY, trimmed);
+      localStorage.setItem(E2B_REMEMBER_KEY, '0');
     }
   } catch {
     // storage unavailable; key stays in memory only
@@ -102,8 +113,17 @@ export function clearE2BKey(): void {
   try {
     sessionStorage.removeItem(E2B_KEY);
     localStorage.removeItem(E2B_KEY);
+    localStorage.setItem(E2B_REMEMBER_KEY, '0');
   } catch {
     // ignore
+  }
+}
+
+export function isE2BKeyRemembered(): boolean {
+  try {
+    return localStorage.getItem(E2B_REMEMBER_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 

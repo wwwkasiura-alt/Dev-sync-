@@ -9,7 +9,7 @@ import {
   testAiConnection,
   clearAiConfig,
 } from '../lib/aiClient';
-import { getE2BKey, setE2BKey, isAiApiKeyRemembered } from '../lib/secretStorage';
+import { getE2BKey, setE2BKey, isAiApiKeyRemembered, isE2BKeyRemembered } from '../lib/secretStorage';
 import { Project } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { AccessibleModal } from './ui/AccessibleModal';
@@ -27,6 +27,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const [config, setConfig] = useState<AiConfig>(getAiConfig());
   const [rememberAiKey, setRememberAiKey] = useState(() => isAiApiKeyRemembered());
   const [e2bKey, setE2bKey] = useState(getE2BKey());
+  const [rememberE2B, setRememberE2B] = useState(() => isE2BKeyRemembered());
   const [status, setStatus] = useState<{ type: 'idle' | 'testing' | 'success' | 'error'; message: string }>({
     type: 'idle',
     message: '',
@@ -52,6 +53,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     if (isOpen) {
       setConfig(getAiConfig());
       setE2bKey(getE2BKey());
+      setRememberE2B(isE2BKeyRemembered());
       setStatus({ type: 'idle', message: '' });
       setAiEnabled(!!getAiConfig().apiKey);
       // Clear share state when modal opens
@@ -69,7 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const handleSave = () => {
     const finalConfig: AiConfig = aiEnabled ? config : { ...config, apiKey: '' };
     saveAiConfig(finalConfig, rememberAiKey);
-    setE2BKey(e2bKey);
+    setE2BKey(e2bKey, rememberE2B);
     onSaved?.(finalConfig);
     setStatus({ type: 'success', message: aiEnabled ? 'Settings saved in this browser only.' : 'AI disabled. Keys cleared.' });
   };
@@ -95,6 +97,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     setE2bKey('');
     clearAiConfig();
     setE2BKey('');
+    setRememberE2B(false);
     setRememberAiKey(false);
     setAiEnabled(false);
     onSaved?.(cleared);
@@ -389,6 +392,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                 {showE2BKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            <label className="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberE2B}
+                onChange={(e) => setRememberE2B(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-600 bg-black/70"
+              />
+              <span>Remember E2B key on this device (stored persistently)</span>
+            </label>
             <p className="text-[10px] text-slate-500">Used only when you spawn a cloud sandbox from the Mobile Bridge tab.</p>
           </div>
 
