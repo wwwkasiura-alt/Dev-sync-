@@ -5,6 +5,7 @@ import {
   Smartphone,
   Download,
   Share2,
+  UploadCloud,
   Plus,
   Terminal,
   ChevronDown,
@@ -30,6 +31,8 @@ interface HeaderProps {
   onOpenMatrixModal?: () => void;
   onOpenLibrary: () => void;
   onOpenSettings: () => void;
+  onPublish?: () => void;
+  publishState?: 'idle' | 'publishing' | 'success' | 'error';
   aiConfigured: boolean;
   pendingSubmissionsCount: number;
   githubUser?: GitHubUser | null;
@@ -48,6 +51,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenMatrixModal,
   onOpenLibrary,
   onOpenSettings,
+  onPublish,
+  publishState = 'idle',
   aiConfigured,
   pendingSubmissionsCount,
   githubUser,
@@ -241,6 +246,27 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <Github className="h-3.5 w-3.5" />
                 <span className="hidden lg:inline">GitHub</span>
+              </button>
+            )}
+
+            {onPublish && (
+              <button
+                id="publish-project-btn"
+                onClick={onPublish}
+                disabled={!activeProject || publishState === 'publishing'}
+                title={activeProject ? 'Publish latest content to the public bridge & library' : 'Select repository'}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                  publishState === 'success'
+                    ? 'border-emerald-600 bg-emerald-950/60 text-emerald-300'
+                    : publishState === 'error'
+                      ? 'border-red-600 bg-red-950/60 text-red-300'
+                      : 'border-purple-700/60 bg-purple-950/50 text-purple-200 hover:bg-purple-900/60'
+                }`}
+              >
+                <UploadCloud className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">
+                  {publishState === 'publishing' ? 'Publishing…' : publishState === 'success' ? 'Published' : publishState === 'error' ? 'Retry' : 'Publish'}
+                </span>
               </button>
             )}
 

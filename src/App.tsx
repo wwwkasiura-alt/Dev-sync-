@@ -28,6 +28,15 @@ const STORAGE_KEY_GITHUB_USER = 'codesquad_github_user_v1';
 // Empty agent list - user configures AI in settings, no predefined agents
 const EMPTY_AGENTS: AgentInfo[] = [];
 
+// Cheap, stable fingerprint of a project's content used to decide whether a
+// server sync is actually needed. Relies on the timestamps the editor already
+// bumps on save (Project.updatedAt, ProjectFile.lastModified).
+const projectSyncFingerprint = (project: Project | null): string => {
+  if (!project) return '';
+  const fileStamps = project.files.map((f) => `${f.id}:${f.lastModified}`).join('|');
+  return `${project.id}:${project.updatedAt}:${project.files.length}:${fileStamps}`;
+};
+
 export default function App() {
   // Load saved projects only - start with empty workspace
   const [projects, setProjects] = useState<Project[]>(() => {
@@ -107,6 +116,12 @@ export default function App() {
   });
 
   const autoCommitTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Server sync (debounced + abortable) and explicit publish
+  const [publishState, setPublishState] = useState<'idle' | 'publishing' | 'success' | 'error'>('idle');
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const lastSyncedFingerprintRef = useRef<string>('');
 
   // Trigger auto-commit to GitHub feature branch
   const triggerAutoCommit = useCallback((targetProject: Project, reason: string) => {
@@ -546,15 +561,42 @@ Clean starter repository created in DevSync.
       console.warn('Error saving projects to IndexedDB', err);
     });
 
-    // Also sync active project to server memory for crawler & raw library accessibility
-    if (activeProject) {
+    // Sync active project to server memory for crawler & raw library accessibility.
+    // Debounced (~800ms) so rapid saves coalesce into one request; a content
+    // fingerprint skips no-op syncs; a new sync aborts the previous in-flight one.
+    if (!activeProject) return;
+    const fingerprint = projectSyncFingerprint(activeProject);
+    if (fingerprint === lastSyncedFingerprintRef.current) return;
+
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      syncTimerRef.current = null;
+      syncAbortRef.current?.abort();
+      const controller = new AbortController();
+      syncAbortRef.current = controller;
       fetch('/api/projects/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ project: activeProject }),
+        signal: controller.signal,
+      }).then(() => {
+        if (!controller.signal.aborted) lastSyncedFingerprintRef.current = fingerprint;
       }).catch(() => {});
-    }
+    }, 800);
+
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
   }, [projects, activeProject, hasHydratedStorage]);
+
+  // Abort any in-flight server sync when the app unmounts.
+  useEffect(() => () => {
+    syncAbortRef.current?.abort();
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+  }, []);
 
   // Periodic check for guest submissions sent via /library web form
   useEffect(() => {
@@ -751,6 +793,27 @@ Clean starter repository created in DevSync.
       await exportProjectAsZip(activeProject);
     }
   };
+
+  // Explicit publish: force a server sync so the public bridge / library sees
+  // the latest content immediately (bypasses the debounced auto-sync).
+  const handlePublishProject = useCallback(async () => {
+    if (!activeProject) return;
+    setPublishState('publishing');
+    try {
+      const res = await fetch('/api/projects/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project: activeProject }),
+      });
+      if (!res.ok) throw new Error('publish failed');
+      lastSyncedFingerprintRef.current = projectSyncFingerprint(activeProject);
+      setPublishState('success');
+    } catch {
+      setPublishState('error');
+    } finally {
+      window.setTimeout(() => setPublishState('idle'), 2500);
+    }
+  }, [activeProject]);
 
   // Direct order to the AI Squad
   const handleSendOrder = async (orderText: string, targetAgent: 'all' | AgentRole) => {
@@ -1073,6 +1136,8 @@ Please investigate carefully with the squad:
         onOpenMatrixModal={() => setIsMatrixModalOpen(true)}
         onOpenLibrary={() => setIsLibraryOpen(true)}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
+        onPublish={handlePublishProject}
+        publishState={publishState}
         aiConfigured={Boolean(aiConfig.apiKey)}
         pendingSubmissionsCount={projectSubmissions.length}
         githubUser={githubUser}
