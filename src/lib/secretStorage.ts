@@ -6,6 +6,9 @@
 const PAT_KEY = 'codesquad_github_pat_v1';
 const REMEMBER_KEY = 'codesquad_github_pat_remember_v1';
 const E2B_KEY = 'codesquad_e2b_key_v1';
+const AI_KEY = 'codesquad_ai_api_key_v1';
+const AI_REMEMBER_KEY = 'codesquad_ai_api_key_remember_v1';
+const AI_SETTINGS_KEY = 'codesquad_ai_settings_v1';
 
 export function getGithubPat(): string {
   try {
@@ -101,5 +104,69 @@ export function clearE2BKey(): void {
     localStorage.removeItem(E2B_KEY);
   } catch {
     // ignore
+  }
+}
+
+// AI provider API key: sessionStorage by default, opt-in "remember" via
+// localStorage. A legacy plaintext key embedded in the AI settings blob is
+// migrated out of localStorage on first read (baseUrl/model stay there).
+export function getAiApiKey(): string {
+  try {
+    const session = sessionStorage.getItem(AI_KEY);
+    if (session) return session.trim();
+    const raw = localStorage.getItem(AI_SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const legacyKey = String(parsed?.apiKey || '').trim();
+      if (legacyKey) {
+        sessionStorage.setItem(AI_KEY, legacyKey);
+        const cleaned = { ...parsed, apiKey: '' };
+        localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(cleaned));
+        localStorage.setItem(AI_REMEMBER_KEY, '0');
+        return legacyKey;
+      }
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAiApiKey(key: string, remember: boolean): void {
+  try {
+    sessionStorage.removeItem(AI_KEY);
+    localStorage.removeItem(AI_KEY);
+    const trimmed = (key || '').trim();
+    if (!trimmed) {
+      localStorage.setItem(AI_REMEMBER_KEY, '0');
+      return;
+    }
+    if (remember) {
+      localStorage.setItem(AI_KEY, trimmed);
+      localStorage.setItem(AI_REMEMBER_KEY, '1');
+    } else {
+      sessionStorage.setItem(AI_KEY, trimmed);
+      localStorage.setItem(AI_REMEMBER_KEY, '0');
+    }
+  } catch {
+    // storage unavailable; key stays in memory only
+  }
+}
+
+export function clearAiApiKey(): void {
+  try {
+    sessionStorage.removeItem(AI_KEY);
+    localStorage.removeItem(AI_KEY);
+    localStorage.setItem(AI_REMEMBER_KEY, '0');
+  } catch {
+    // ignore
+  }
+}
+
+export function isAiApiKeyRemembered(): boolean {
+  try {
+    return localStorage.getItem(AI_REMEMBER_KEY) === '1';
+  } catch {
+    return false;
   }
 }

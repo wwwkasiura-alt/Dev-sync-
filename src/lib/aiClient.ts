@@ -1,5 +1,5 @@
 import { AgentRole, Project } from '../types';
-import { getE2BKey } from './secretStorage';
+import { getE2BKey, getAiApiKey, setAiApiKey, clearAiApiKey } from './secretStorage';
 
 export const AI_SETTINGS_KEY = 'codesquad_ai_settings_v1';
 
@@ -12,36 +12,40 @@ export interface AiConfig {
   model: string;
 }
 
+// P0 security: the API key lives in secretStorage (sessionStorage by default),
+// never in the localStorage settings blob. baseUrl/model are non-secret prefs
+// and stay in localStorage.
 export function getAiConfig(): AiConfig {
+  let baseUrl = DEFAULT_AI_BASE_URL;
+  let model = DEFAULT_AI_MODEL;
   try {
     const raw = localStorage.getItem(AI_SETTINGS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        baseUrl: String(parsed.baseUrl || DEFAULT_AI_BASE_URL).trim() || DEFAULT_AI_BASE_URL,
-        apiKey: String(parsed.apiKey || '').trim(),
-        model: String(parsed.model || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL,
-      };
+      baseUrl = String(parsed.baseUrl || DEFAULT_AI_BASE_URL).trim() || DEFAULT_AI_BASE_URL;
+      model = String(parsed.model || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL;
     }
   } catch {
     // ignore malformed settings
   }
-  return { baseUrl: DEFAULT_AI_BASE_URL, apiKey: '', model: DEFAULT_AI_MODEL };
+  return { baseUrl, apiKey: getAiApiKey(), model };
 }
 
-export function saveAiConfig(config: AiConfig): void {
+export function saveAiConfig(config: AiConfig, remember = false): void {
   localStorage.setItem(
     AI_SETTINGS_KEY,
     JSON.stringify({
       baseUrl: config.baseUrl.trim(),
-      apiKey: config.apiKey.trim(),
+      apiKey: '',
       model: config.model.trim(),
     })
   );
+  setAiApiKey(config.apiKey, remember);
 }
 
 export function clearAiConfig(): void {
   localStorage.removeItem(AI_SETTINGS_KEY);
+  clearAiApiKey();
 }
 
 function buildHeaders(config: AiConfig): Record<string, string> {

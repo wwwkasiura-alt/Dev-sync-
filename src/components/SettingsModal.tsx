@@ -9,7 +9,7 @@ import {
   testAiConnection,
   clearAiConfig,
 } from '../lib/aiClient';
-import { getE2BKey, setE2BKey } from '../lib/secretStorage';
+import { getE2BKey, setE2BKey, isAiApiKeyRemembered } from '../lib/secretStorage';
 import { Project } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { AccessibleModal } from './ui/AccessibleModal';
@@ -25,6 +25,7 @@ interface SettingsModalProps {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved, activeProject, onImportProject }) => {
   const [config, setConfig] = useState<AiConfig>(getAiConfig());
+  const [rememberAiKey, setRememberAiKey] = useState(() => isAiApiKeyRemembered());
   const [e2bKey, setE2bKey] = useState(getE2BKey());
   const [status, setStatus] = useState<{ type: 'idle' | 'testing' | 'success' | 'error'; message: string }>({
     type: 'idle',
@@ -67,7 +68,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
 
   const handleSave = () => {
     const finalConfig: AiConfig = aiEnabled ? config : { ...config, apiKey: '' };
-    saveAiConfig(finalConfig);
+    saveAiConfig(finalConfig, rememberAiKey);
     setE2BKey(e2bKey);
     onSaved?.(finalConfig);
     setStatus({ type: 'success', message: aiEnabled ? 'Settings saved in this browser only.' : 'AI disabled. Keys cleared.' });
@@ -78,7 +79,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
       setStatus({ type: 'error', message: 'API key is required to test connection' });
       return;
     }
-    saveAiConfig(config);
+    saveAiConfig(config, rememberAiKey);
     setStatus({ type: 'testing', message: 'Testing your provider...' });
     try {
       const message = await testAiConnection(config);
@@ -94,6 +95,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
     setE2bKey('');
     clearAiConfig();
     setE2BKey('');
+    setRememberAiKey(false);
     setAiEnabled(false);
     onSaved?.(cleared);
     setStatus({ type: 'idle', message: 'Keys cleared from this browser.' });
@@ -326,6 +328,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                     {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberAiKey}
+                    onChange={(e) => setRememberAiKey(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-600 bg-black/70"
+                  />
+                  <span>Remember this key on this device (stored persistently)</span>
+                </label>
               </div>
 
               <div>

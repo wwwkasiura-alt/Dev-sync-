@@ -151,17 +151,34 @@ export function rateLimit(name: string, max: number, windowMs: number) {
   };
 }
 
+// CSRF invariant: Origin enforcement only matters for COOKIE-authenticated
+// requests, because browsers attach cookies to cross-site requests automatically.
+// Requests authenticated via the custom X-DevSync-Session header cannot be forged
+// by a cross-site page (setting that header requires a CORS preflight, which this
+// server never grants), so header-auth clients (native apps, curl, future git
+// smart-HTTP) are exempt. If BOTH are present, header auth wins and we skip.
+// Requests with no session credentials at all are left to requireSession (401).
 export function requireSameOrigin(req: Request, res: Response, next: NextFunction) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
     next();
     return;
   }
 
+  const hasHeaderAuth = Boolean(String(req.header(SESSION_HEADER) || '').trim());
+  if (hasHeaderAuth) {
+    next();
+    return;
+  }
+
+  const hasCookieAuth = Boolean(parseCookies(req.header('cookie'))[SESSION_COOKIE]);
+  if (!hasCookieAuth) {
+    // No cookie session to CSRF; requireSession will reject if auth is needed.
+    next();
+    return;
+  }
+
   const origin = req.header('origin');
   if (!origin) {
-    // P0 CSRF defense: state-changing requests must present a same-origin Origin.
-    // Browsers send Origin on same-origin POST/PUT/DELETE, so this only blocks
-    // non-browser / origin-stripped callers.
     res.status(403).json({ error: 'Missing Origin header on state-changing request' });
     return;
   }
