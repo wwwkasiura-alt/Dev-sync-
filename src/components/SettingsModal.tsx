@@ -276,6 +276,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                 } focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-black`}
                 role="switch"
                 aria-checked={aiEnabled}
+                aria-label="Enable or disable AI code generation"
               >
                 <span
                   className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${
@@ -299,8 +300,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">Base URL</label>
+                <label htmlFor="settings-ai-base-url" className="mb-1 block text-xs font-medium text-slate-300">Base URL</label>
                 <input
+                  id="settings-ai-base-url"
                   type="url"
                   value={config.baseUrl}
                   onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
@@ -313,9 +315,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">API Key</label>
+                <label htmlFor="settings-ai-api-key" className="mb-1 block text-xs font-medium text-slate-300">API Key</label>
                 <div className="relative">
                   <input
+                    id="settings-ai-api-key"
                     type={showKey ? 'text' : 'password'}
                     autoComplete="off"
                     value={config.apiKey}
@@ -326,6 +329,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                   <button
                     type="button"
                     onClick={() => setShowKey(!showKey)}
+                    aria-label={showKey ? 'Hide API key' : 'Show API key'}
+                    aria-pressed={showKey}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                   >
                     {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -343,8 +348,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">Model</label>
+                <label htmlFor="settings-ai-model" className="mb-1 block text-xs font-medium text-slate-300">Model</label>
                 <input
+                  id="settings-ai-model"
                   type="text"
                   value={config.model}
                   onChange={(e) => setConfig({ ...config, model: e.target.value })}
@@ -376,7 +382,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               <span>E2B Sandbox (optional)</span>
             </div>
             <div className="relative">
+              <label htmlFor="settings-e2b-api-key" className="sr-only">E2B API key</label>
               <input
+                id="settings-e2b-api-key"
                 type={showE2BKey ? 'text' : 'password'}
                 autoComplete="off"
                 value={e2bKey}
@@ -387,6 +395,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               <button
                 type="button"
                 onClick={() => setShowE2BKey(!showE2BKey)}
+                aria-label={showE2BKey ? 'Hide E2B key' : 'Show E2B key'}
+                aria-pressed={showE2BKey}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
               >
                 {showE2BKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -453,7 +463,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                     
                     <div className="space-y-2">
                       <div>
-                        <label className="mb-1 block text-[10px] font-medium text-slate-400">Share Code</label>
+                        <span className="mb-1 block text-[10px] font-medium text-slate-400">Share Code</span>
                         <div className="flex items-center gap-2">
                           <code className="flex-1 bg-black/50 border border-slate-700 rounded px-3 py-2 font-mono text-xs text-purple-300 break-all">
                             {shareCode}
@@ -470,9 +480,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                       </div>
                       
                       <div>
-                        <label className="mb-1 block text-[10px] font-medium text-slate-400">Share URL</label>
+                        <label htmlFor="settings-share-url" className="mb-1 block text-[10px] font-medium text-slate-400">Share URL</label>
                         <div className="flex items-center gap-2">
                           <input
+                            id="settings-share-url"
                             type="text"
                             readOnly
                             value={shareUrl}
@@ -534,6 +545,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
               <div className="flex gap-2">
                 <input
                   type="text"
+                  aria-label="Share code to import"
                   value={importShareCode}
                   onChange={(e) => setImportShareCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
                   placeholder="Enter 12-char share code (e.g. A1B2C3D4E5F6)"

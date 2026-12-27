@@ -40,6 +40,19 @@
     color: #fff;
   }
 
+  /* Keyboard focus baseline. Only :focus-visible, so pointer clicks stay clean
+     while tab/arrows always land on a clearly visible ring. Components that
+     ship their own focus treatment (e.g. focus:border-purple-500) keep it via
+     higher specificity. */
+  :focus-visible {
+    outline: 2px solid rgba(196, 132, 252, 0.95);
+    outline-offset: 2px;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: #27272a #000000;

@@ -143,10 +143,11 @@ class MainActivity : ComponentActivity() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="new-project-name" className="block text-xs font-medium text-slate-300 mb-1">
               Project Name:
             </label>
             <input
+              id="new-project-name"
               type="text"
               required
               value={name}
@@ -157,10 +158,11 @@ class MainActivity : ComponentActivity() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="new-project-description" className="block text-xs font-medium text-slate-300 mb-1">
               Description (Optional):
             </label>
             <input
+              id="new-project-description"
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -170,10 +172,10 @@ class MainActivity : ComponentActivity() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            <span id="new-project-template-label" className="block text-xs font-medium text-slate-300 mb-1.5">
               Project Template:
-            </label>
-            <div className="grid grid-cols-2 gap-3">
+            </span>
+            <div role="group" aria-labelledby="new-project-template-label" className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setType('android-apk')}

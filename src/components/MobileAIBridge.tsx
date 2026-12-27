@@ -620,10 +620,11 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
           <form onSubmit={handleSubmitForm} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label htmlFor="bridge-target-file" className="block text-xs font-medium text-slate-300 mb-1">
                   Target File to Edit:
                 </label>
                 <select
+                  id="bridge-target-file"
                   value={selectedFilePath}
                   onChange={(e) => setSelectedFilePath(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
@@ -637,10 +638,11 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label htmlFor="bridge-author-name" className="block text-xs font-medium text-slate-300 mb-1">
                   Contributing AI / Agent Name:
                 </label>
                 <input
+                  id="bridge-author-name"
                   type="text"
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
@@ -651,10 +653,11 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label htmlFor="bridge-ai-advice" className="block text-xs font-medium text-slate-300 mb-1">
                 AI Advice / Summary of Changes:
               </label>
               <input
+                id="bridge-ai-advice"
                 type="text"
                 value={aiAdvice}
                 onChange={(e) => setAiAdvice(e.target.value)}
@@ -665,7 +668,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-medium text-slate-300">
+                <label htmlFor="bridge-edited-code" className="block text-xs font-medium text-slate-300">
                   Updated Source Code:
                 </label>
                 <span className="text-[11px] text-slate-500 font-mono">
@@ -673,6 +676,7 @@ curl -X PUT "${e2bResult.publicUrl}/src/index.ts" \\
                 </span>
               </div>
               <textarea
+                id="bridge-edited-code"
                 value={editedCode}
                 onChange={(e) => setEditedCode(e.target.value)}
                 rows={10}

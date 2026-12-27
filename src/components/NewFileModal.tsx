@@ -87,10 +87,11 @@ export const NewFileModal: React.FC<NewFileModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="new-file-path" className="block text-xs font-medium text-slate-300 mb-1">
               File Path:
             </label>
             <input
+              id="new-file-path"
               type="text"
               required
               value={filePath}
@@ -104,10 +105,11 @@ export const NewFileModal: React.FC<NewFileModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="new-file-content" className="block text-xs font-medium text-slate-300 mb-1">
               Initial Content (Optional):
             </label>
             <textarea
+              id="new-file-content"
               rows={4}
               value={initialContent}
               onChange={(e) => setInitialContent(e.target.value)}

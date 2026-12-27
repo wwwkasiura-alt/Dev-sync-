@@ -1061,10 +1061,11 @@ git push -u origin ${branch || 'main'}`;
                   <form onSubmit={handleSyncToGitHub} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        <label htmlFor="gh-repo-name" className="block text-xs font-semibold text-slate-300 mb-1">
                           Repository Name on GitHub:
                         </label>
                         <input
+                          id="gh-repo-name"
                           type="text"
                           required
                           value={repoName}
@@ -1078,13 +1079,14 @@ git push -u origin ${branch || 'main'}`;
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        <span id="gh-branch-visibility-label" className="block text-xs font-semibold text-slate-300 mb-1">
                           Target Branch & Visibility:
-                        </label>
-                        <div className="grid grid-cols-2 gap-2">
+                        </span>
+                        <div role="group" aria-labelledby="gh-branch-visibility-label" className="grid grid-cols-2 gap-2">
                           <div className="relative">
                             <input
                               type="text"
+                              aria-label="Target branch name"
                               value={branch}
                               onChange={(e) => setBranch(e.target.value)}
                               placeholder="main"
@@ -1094,6 +1096,7 @@ git push -u origin ${branch || 'main'}`;
                               <select
                                 value={branch}
                                 onChange={(e) => setBranch(e.target.value)}
+                                aria-label="Select existing branch"
                                 className="absolute right-1 top-1.5 bottom-1.5 w-6 opacity-0 cursor-pointer"
                                 title="Select existing branch"
                               >
@@ -1142,6 +1145,7 @@ git push -u origin ${branch || 'main'}`;
                         <label className="relative inline-flex items-center cursor-pointer">
                           <input
                             type="checkbox"
+                            aria-label="Auto-Commit on Code Save"
                             checked={autoCommitEnabled}
                             onChange={(e) => {
                               const nextVal = e.target.checked;
@@ -1167,11 +1171,12 @@ git push -u origin ${branch || 'main'}`;
                       {autoCommitEnabled && (
                         <div className="pt-2 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                            <label htmlFor="gh-autocommit-branch" className="block text-[11px] font-medium text-slate-400 mb-1">
                               Auto-Commit Target Branch:
                             </label>
                             <div className="flex items-center gap-1.5">
                               <input
+                                id="gh-autocommit-branch"
                                 type="text"
                                 value={autoCommitBranch}
                                 onChange={(e) => {
@@ -1197,11 +1202,12 @@ git push -u origin ${branch || 'main'}`;
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                            <label htmlFor="gh-autocommit-interval" className="block text-[11px] font-medium text-slate-400 mb-1">
                               Debounce Delay (Cooldown):
                             </label>
                             <div className="flex items-center gap-2">
                               <select
+                                id="gh-autocommit-interval"
                                 value={autoCommitInterval}
                                 onChange={(e) => {
                                   const val = Number(e.target.value);
@@ -1256,6 +1262,7 @@ git push -u origin ${branch || 'main'}`;
                         <label className="relative inline-flex items-center cursor-pointer">
                           <input
                             type="checkbox"
+                            aria-label="Auto-Retry on Push Failure"
                             checked={autoRetryEnabled}
                             onChange={(e) => {
                               const nextVal = e.target.checked;
@@ -1282,10 +1289,11 @@ git push -u origin ${branch || 'main'}`;
                       {autoRetryEnabled && (
                         <div className="pt-2 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                            <label htmlFor="gh-max-retries" className="block text-[11px] font-medium text-slate-400 mb-1">
                               Max Retries:
                             </label>
                             <select
+                              id="gh-max-retries"
                               value={maxRetries}
                               onChange={(e) => {
                                 const val = Number(e.target.value);
@@ -1310,10 +1318,11 @@ git push -u origin ${branch || 'main'}`;
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                            <label htmlFor="gh-retry-backoff" className="block text-[11px] font-medium text-slate-400 mb-1">
                               Base Backoff Delay:
                             </label>
                             <select
+                              id="gh-retry-backoff"
                               value={retryBackoffMs}
                               onChange={(e) => {
                                 const val = Number(e.target.value);
@@ -1338,10 +1347,11 @@ git push -u origin ${branch || 'main'}`;
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                            <label htmlFor="gh-retry-strategy" className="block text-[11px] font-medium text-slate-400 mb-1">
                               Backoff Strategy:
                             </label>
                             <select
+                              id="gh-retry-strategy"
                               value={retryStrategy}
                               onChange={(e) => {
                                 const val = e.target.value as 'exponential' | 'linear' | 'fixed';
@@ -1368,10 +1378,11 @@ git push -u origin ${branch || 'main'}`;
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      <label htmlFor="gh-commit-message" className="block text-xs font-semibold text-slate-300 mb-1">
                         Commit Message:
                       </label>
                       <input
+                        id="gh-commit-message"
                         type="text"
                         value={commitMessage}
                         onChange={(e) => setCommitMessage(e.target.value)}
@@ -1531,10 +1542,11 @@ git push -u origin ${branch || 'main'}`;
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label htmlFor="gh-new-branch-name" className="block text-[11px] font-semibold text-slate-300 mb-1">
                         New Branch Name:
                       </label>
                       <input
+                        id="gh-new-branch-name"
                         type="text"
                         required
                         value={newBranchName}
@@ -1545,10 +1557,11 @@ git push -u origin ${branch || 'main'}`;
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label htmlFor="gh-source-branch" className="block text-[11px] font-semibold text-slate-300 mb-1">
                         Branch Off From (Source):
                       </label>
                       <select
+                        id="gh-source-branch"
                         value={sourceBranchName}
                         onChange={(e) => setSourceBranchName(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
@@ -1743,10 +1756,11 @@ git push -u origin ${branch || 'main'}`;
                 <form onSubmit={handleMergeBranches} className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label htmlFor="gh-merge-base" className="block text-[11px] font-semibold text-slate-300 mb-1">
                         Base Branch (Merge INTO):
                       </label>
                       <select
+                        id="gh-merge-base"
                         value={mergeBaseBranch}
                         onChange={(e) => setMergeBaseBranch(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
@@ -1764,10 +1778,11 @@ git push -u origin ${branch || 'main'}`;
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label htmlFor="gh-merge-head" className="block text-[11px] font-semibold text-slate-300 mb-1">
                         Compare / Head Branch (Source to merge):
                       </label>
                       <select
+                        id="gh-merge-head"
                         value={mergeHeadBranch}
                         onChange={(e) => setMergeHeadBranch(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500"
@@ -1783,10 +1798,11 @@ git push -u origin ${branch || 'main'}`;
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label htmlFor="gh-merge-commit-msg" className="block text-[11px] font-semibold text-slate-300 mb-1">
                       Merge Commit Message (Optional):
                     </label>
                     <input
+                      id="gh-merge-commit-msg"
                       type="text"
                       value={mergeCommitMsg}
                       onChange={(e) => setMergeCommitMsg(e.target.value)}
