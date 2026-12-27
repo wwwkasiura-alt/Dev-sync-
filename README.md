@@ -147,18 +147,23 @@ DevSync has been through a dedicated hardening pass (P0). Key properties:
 
 `bun run lint` runs three checks and must pass before a change is considered done:
 
-1. `tsc --noEmit` — full-project type check.
-2. `tsc -p tsconfig.strict.json` — the **strict ratchet**: `noImplicitAny`
-   enforced on `server.ts`, `server/**`, `src/lib/**`, `src/utils/**`,
-   `src/types.ts` and `vite.config.ts`.
+1. `tsc --noEmit` — full-project type check with the base (non-strict) config.
+2. `tsc -p tsconfig.strict.json` — the **strict ratchet**: the whole project
+   (`server.ts`, `server/**`, `src/**`, `vite.config.ts`, `eslint.config.js`)
+   type-checked again with `strict: true`.
 3. `eslint .` — flat-config ESLint (JavaScript recommended +
    typescript-eslint recommended + react-hooks). Errors block; warnings do not.
 
 ### The strict ratchet
 
-`tsconfig.strict.json` is a one-way gate. New code in the covered paths must be
-`noImplicitAny`-clean. Frontend components are migrated file by file: add a path
-to the `include` list only once it type-checks cleanly under `noImplicitAny`.
+`tsconfig.strict.json` is a one-way gate: every file in the repository must stay
+clean under `strict`. It exists separately from the base config so that the
+base `tsc --noEmit` run stays fast and forgiving while the strict run proves the
+codebase is genuinely type-safe.
+
+Do not add `exclude` entries or relax a rule to make this pass — fix the code.
+If a file truly cannot be made strict-clean, that is a bug worth reporting, not
+a config change worth making.
 
 ---
 
