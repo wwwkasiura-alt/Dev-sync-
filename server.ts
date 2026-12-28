@@ -24,6 +24,7 @@ import {
   SESSION_COOKIE,
 } from './server/security.js';
 import { normalizeBaseUrl, safeFetch } from './server/ssrf.js';
+import { runDeployGuards } from './server/deployGuard.js';
 
 dotenv.config();
 
@@ -2362,6 +2363,17 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // Start the server with Vite middleware or static serving
 async function startServer() {
+  const guards = runDeployGuards();
+  for (const warning of guards.warnings) {
+    console.warn(`[devsync] ${warning}`);
+  }
+  if (!guards.ok) {
+    for (const error of guards.errors) {
+      console.error(`[devsync] ${error}`);
+    }
+    process.exit(1);
+  }
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: {

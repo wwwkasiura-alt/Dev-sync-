@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit && tsc -p tsconfig.strict.json && eslint .",
     "lint:strict": "tsc -p tsconfig.strict.json",
     "lint:code": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify": "bun run lint && bun run test && bun run build"
   },
   "dependencies": {
     "@e2b/code-interpreter": "^2.7.2",

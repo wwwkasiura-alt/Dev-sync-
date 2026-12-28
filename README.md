@@ -76,6 +76,7 @@ in `localStorage`.
 | `bun run lint:strict` | Type-check the strict-ratchet subset only.                         |
 | `bun run lint:code` | ESLint only.                                                         |
 | `bun run test`      | Run the Vitest suite.                                                |
+| `bun run verify`    | **Deploy gate:** lint + test + build, in that order.                 |
 | `bun run clean`     | Remove build output.                                                 |
 
 ---
@@ -109,6 +110,7 @@ server/
   sandboxRunner.ts        E2B-only code execution (no host fallback, by design)
   languageMatrix.ts       Static curated language capability matrix
   ssrf.ts                 SSRF-safe URL normalization and fetch
+  deployGuard.ts          Startup env validation + production build check
 src/
   App.tsx                 Application shell, state, debounced project sync
   components/             UI (workspace, execution, GitHub sync, AI, settings, modals)
@@ -167,11 +169,34 @@ a config change worth making.
 
 ---
 
+## Deployment
+
+`bun run verify` is the deploy gate: lint, test and build must all pass.
+
+On startup the server runs a set of guards (`server/deployGuard.ts`) before it
+binds a port:
+
+- `PORT` must be an integer in `1..65535`; anything else is fatal.
+- An unrecognised `NODE_ENV` produces a warning, because only `production`
+  serves the built client — every other value runs the Vite dev middleware.
+- In production, `dist/index.html` must exist. Without it the server would
+  accept traffic and 404 every page, so it exits non-zero instead.
+
+A regression test (`server/noHostExec.test.ts`) fails the suite if any server
+source imports `child_process` or calls a host exec primitive. User code runs
+only inside E2B sandboxes; that invariant is enforced by tests, not by review.
+
+---
+
 ## Roadmap
 
 - **P0 (current)** — security hardening, execution isolation, quality baseline.
 - **P1** — real authentication and persistence: Better Auth, encrypted credential
   vault, cookie-based sessions, PostgreSQL/Drizzle.
+  - **Security debt:** the deploy credential for this repository is currently an
+    embedded token in `.git/config`. It must be rotated, moved to a credential
+    helper, and the remote rewritten without credentials. Tracked here so it is
+    not forgotten once auth lands.
 - **P2** — GitHub-API-compatible backend (read-only first, then write), so the
   platform can be driven by the GitHub CLI and Octokit.
 
