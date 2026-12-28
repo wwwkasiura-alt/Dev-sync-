@@ -33,6 +33,15 @@ export function validateRuntimeEnv(env: NodeJS.ProcessEnv = process.env): GuardR
     );
   }
 
+  // Since P1a, sessions, projects, shares and submissions live in PostgreSQL.
+  // Starting without a database would mean silent data loss, so refuse to boot.
+  if (!env.DATABASE_URL || !env.DATABASE_URL.trim()) {
+    errors.push(
+      'DATABASE_URL is required. Since P1a the server stores sessions, projects, ' +
+        'shares and submissions in PostgreSQL (Neon); set DATABASE_URL in .env.',
+    );
+  }
+
   return { ok: errors.length === 0, errors, warnings };
 }
 

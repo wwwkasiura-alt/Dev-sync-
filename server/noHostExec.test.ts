@@ -14,6 +14,8 @@ const SERVER_SOURCES = [
   'server/sandboxRunner.ts',
   'server/languageMatrix.ts',
   'server/deployGuard.ts',
+  'server/db/client.ts',
+  'server/db/schema.ts',
 ];
 
 const FORBIDDEN: Array<{ pattern: RegExp; label: string }> = [

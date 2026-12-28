@@ -17,14 +17,27 @@ import {
   ensureSession,
   getSessionToken,
   PublicError,
+  pruneExpiredSessions,
   rateLimit,
   requireSameOrigin,
   requireSession,
   securityHeaders,
   SESSION_COOKIE,
+  startSessionPruning,
 } from './server/security.js';
 import { normalizeBaseUrl, safeFetch } from './server/ssrf.js';
 import { runDeployGuards } from './server/deployGuard.js';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { getDb } from './server/db/client.js';
+import {
+  appSecrets,
+  guestSubmissions,
+  projectFiles,
+  projects,
+  projectShares,
+  type GuestSubmission,
+  type ProjectShare,
+} from './server/db/schema.js';
 
 dotenv.config();
 
@@ -58,12 +71,16 @@ const bridgeSubmitLimiter = rateLimit('bridge-submit', 30, 60_000);
 
 app.get('/api/session', rateLimit('session', 30, 60_000), ensureSession);
 
-// Revoke the current session (logout). Clears the in-memory session and cookie.
-app.post('/api/session/logout', (req, res) => {
-  const token = getSessionToken(req);
-  if (token) destroySession(token);
-  res.clearCookie(SESSION_COOKIE, { path: '/', sameSite: 'lax', httpOnly: true, secure: req.secure });
-  res.json({ success: true });
+// Revoke the current session (logout). Removes the DB session row and cookie.
+app.post('/api/session/logout', async (req, res, next) => {
+  try {
+    const token = getSessionToken(req);
+    if (token) await destroySession(token);
+    res.clearCookie(SESSION_COOKIE, { path: '/', sameSite: 'lax', httpOnly: true, secure: req.secure });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
 });
 app.use('/api/code', requireSession, requireSameOrigin, rateLimit('code', 30, 60_000));
 app.use('/api/agents', requireSession, requireSameOrigin, rateLimit('agents', 60, 60_000));
@@ -93,47 +110,254 @@ app.use('/api/public', rateLimit('public-api', 60, 60_000));
 app.use('/api/library', rateLimit('public-library', 60, 60_000));
 app.use('/api/health', rateLimit('health', 120, 60_000));
 
-// In-memory store for guest submissions, project bridge, and shared library
-const guestSubmissionsStore: Record<string, any[]> = {};
-const sharedProjectsStore: Record<string, any> = {};
+// --- P1a persistence: projects, shares and guest submissions live in PostgreSQL ---
 
-// Share code store for repository sharing (shareCode -> { projectId, project, createdAt, expiresAt })
-const projectShareStore: Record<string, { projectId: string; project: any; createdAt: number; expiresAt: number }> = {};
+// The faithful full-project JSON as synced by the client. `payload` is the read
+// path everywhere (the client expects the exact object it sent), while the
+// name/type/description columns and the project_files mirror exist for queries.
+type ProjectFilePayload = { path: string; content: string; language?: string };
+type ProjectPayload = {
+  id: string;
+  name?: string;
+  type?: string;
+  description?: string;
+  files?: ProjectFilePayload[];
+  updatedAt?: number;
+  [key: string]: unknown;
+};
+
+function toMillis(value: Date): number {
+  return value.getTime();
+}
+
+function projectColumnValues(project: ProjectPayload): {
+  name: string;
+  type: string;
+  description: string;
+} {
+  return {
+    name: typeof project.name === 'string' ? project.name : '',
+    type: typeof project.type === 'string' ? project.type : '',
+    description: typeof project.description === 'string' ? project.description : '',
+  };
+}
+
+// Upsert a synced project. The payload upsert and the project_files mirror
+// rewrite happen in ONE transaction so the two can never diverge. The mirror is
+// the queryable file store P2's GitHub backend will read from; P1a reads use
+// payload only.
+async function upsertProject(project: ProjectPayload, ownerSession: string): Promise<void> {
+  const db = getDb();
+  const now = new Date();
+  const columns = projectColumnValues(project);
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(projects)
+      .values({
+        id: project.id,
+        ownerSession,
+        ...columns,
+        payload: project,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: projects.id,
+        set: {
+          ownerSession,
+          ...columns,
+          payload: project,
+          updatedAt: now,
+        },
+      });
+    await tx.delete(projectFiles).where(eq(projectFiles.projectId, project.id));
+    const files = Array.isArray(project.files) ? project.files : [];
+    if (files.length > 0) {
+      await tx.insert(projectFiles).values(
+        files.map((file) => ({
+          id: crypto.randomUUID(),
+          projectId: project.id,
+          path: file.path,
+          content: file.content,
+          language: typeof file.language === 'string' ? file.language : null,
+          updatedAt: now,
+        })),
+      );
+    }
+  });
+}
+
+async function getProject(id: string): Promise<ProjectPayload | undefined> {
+  const rows = await getDb()
+    .select({ payload: projects.payload })
+    .from(projects)
+    .where(eq(projects.id, id))
+    .limit(1);
+  if (rows.length === 0) return undefined;
+  return rows[0].payload as ProjectPayload;
+}
+
+async function getProjectOwnerSession(id: string): Promise<string | undefined> {
+  const rows = await getDb()
+    .select({ ownerSession: projects.ownerSession })
+    .from(projects)
+    .where(eq(projects.id, id))
+    .limit(1);
+  return rows[0]?.ownerSession;
+}
+
+async function getShare(code: string): Promise<ProjectShare | undefined> {
+  const rows = await getDb()
+    .select()
+    .from(projectShares)
+    .where(eq(projectShares.code, code))
+    .limit(1);
+  return rows[0];
+}
+
 const SHARE_STORE_DIR = path.join(process.cwd(), '.data');
 const SHARE_STORE_FILE = path.join(SHARE_STORE_DIR, 'share-store.json');
 
-function loadProjectShareStore() {
+// One-shot migration of the P0 file-based share store into project_shares.
+// Idempotent: the source file is renamed to *.migrated after a successful run,
+// and inserts use ON CONFLICT DO NOTHING.
+async function migrateShareStoreFile(): Promise<void> {
+  if (!fs.existsSync(SHARE_STORE_FILE)) return;
   try {
-    if (!fs.existsSync(SHARE_STORE_FILE)) return;
-    const parsed = JSON.parse(fs.readFileSync(SHARE_STORE_FILE, 'utf-8'));
-    if (!parsed || typeof parsed !== 'object') return;
+    const parsed: unknown = JSON.parse(fs.readFileSync(SHARE_STORE_FILE, 'utf-8'));
+    if (!parsed || typeof parsed !== 'object') throw new Error('share store is not an object');
+    const db = getDb();
     const now = Date.now();
-    for (const [code, entry] of Object.entries<any>(parsed)) {
-      if (entry?.project && typeof entry.expiresAt === 'number' && entry.expiresAt > now) {
-        projectShareStore[code.toUpperCase()] = entry;
-      }
+    let imported = 0;
+    for (const [code, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      const record = entry as
+        | { project?: ProjectPayload; projectId?: string; createdAt?: number; expiresAt?: number }
+        | null;
+      if (!record?.project || typeof record.expiresAt !== 'number' || record.expiresAt <= now) continue;
+      const projectId =
+        typeof record.projectId === 'string' && record.projectId
+          ? record.projectId
+          : typeof record.project.id === 'string'
+            ? record.project.id
+            : '';
+      if (!projectId) continue;
+      const createdAt = new Date(typeof record.createdAt === 'number' ? record.createdAt : now);
+      await db
+        .insert(projects)
+        .values({
+          id: projectId,
+          // Migrated shares predate durable ownership; '' means "no known owner"
+          // and never matches a real session token in hasProjectAccess.
+          ownerSession: '',
+          ...projectColumnValues(record.project),
+          payload: record.project,
+          createdAt,
+          updatedAt: createdAt,
+        })
+        .onConflictDoNothing();
+      await db
+        .insert(projectShares)
+        .values({
+          code: code.toUpperCase(),
+          projectId,
+          createdBySession: null,
+          snapshot: record.project,
+          createdAt,
+          expiresAt: new Date(record.expiresAt),
+        })
+        .onConflictDoNothing();
+      imported += 1;
     }
+    fs.renameSync(SHARE_STORE_FILE, `${SHARE_STORE_FILE}.migrated`);
+    console.log(`[devsync] migrated ${imported} share(s) from .data/share-store.json into the database`);
   } catch (err) {
-    console.warn('Could not load share store:', err);
+    console.warn('[devsync] share store migration failed; leaving .data/share-store.json in place:', err);
   }
 }
 
-function persistProjectShareStore() {
-  try {
-    fs.mkdirSync(SHARE_STORE_DIR, { recursive: true });
-    const now = Date.now();
-    const valid: typeof projectShareStore = {};
-    for (const [code, entry] of Object.entries(projectShareStore)) {
-      if (entry.expiresAt > now) valid[code] = entry;
-      else delete projectShareStore[code];
-    }
-    fs.writeFileSync(SHARE_STORE_FILE, JSON.stringify(valid), { encoding: 'utf-8', mode: 0o600 });
-  } catch (err) {
-    console.warn('Could not persist share store:', err);
+// --- P0 security: bound guest submissions (public endpoints) ---
+const MAX_PATCH_CONTENT_BYTES = 256 * 1024; // 256KB per patch
+const MAX_SUBMISSION_COMMENT_CHARS = 4000;
+const MAX_SUBMISSIONS_PER_PROJECT = 200;
+
+type GuestSubmissionInput = {
+  id: string;
+  author: string;
+  comment: string;
+  filePath: string;
+  newContent: string;
+  status: string;
+};
+
+async function pushGuestSubmission(
+  projectId: string,
+  submission: GuestSubmissionInput,
+): Promise<{ ok: boolean; error?: string; status?: number }> {
+  if (typeof submission.newContent !== 'string' || submission.newContent.length > MAX_PATCH_CONTENT_BYTES) {
+    return { ok: false, error: `Patch content too large (max ${Math.floor(MAX_PATCH_CONTENT_BYTES / 1024)}KB).`, status: 413 };
   }
+  if (typeof submission.comment === 'string' && submission.comment.length > MAX_SUBMISSION_COMMENT_CHARS) {
+    return { ok: false, error: 'Comment too long.', status: 400 };
+  }
+  if (typeof submission.filePath !== 'string' || submission.filePath.length > 500) {
+    return { ok: false, error: 'Invalid file path.', status: 400 };
+  }
+  const db = getDb();
+  // Enforce the per-project cap: keep the newest MAX_SUBMISSIONS_PER_PROJECT,
+  // mirroring the old in-memory splice-oldest behaviour.
+  const existing = await db
+    .select({ id: guestSubmissions.id })
+    .from(guestSubmissions)
+    .where(eq(guestSubmissions.projectId, projectId))
+    .orderBy(desc(guestSubmissions.createdAt), desc(guestSubmissions.id));
+  if (existing.length >= MAX_SUBMISSIONS_PER_PROJECT) {
+    const stale = existing.slice(MAX_SUBMISSIONS_PER_PROJECT - 1).map((row) => row.id);
+    await db.delete(guestSubmissions).where(inArray(guestSubmissions.id, stale));
+  }
+  await db.insert(guestSubmissions).values({
+    id: submission.id,
+    projectId,
+    author: submission.author,
+    comment: submission.comment,
+    filePath: submission.filePath,
+    newContent: submission.newContent,
+    status: submission.status,
+    createdAt: new Date(),
+  });
+  return { ok: true };
 }
 
-loadProjectShareStore();
+// Map a row back to the exact camelCase shape the P0 API (and its clients) use.
+function toSubmissionView(row: GuestSubmission): Record<string, unknown> {
+  const millis = toMillis(row.createdAt);
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    author: row.author,
+    comment: row.comment,
+    filePath: row.filePath,
+    newContent: row.newContent,
+    timestamp: millis,
+    submittedAt: millis,
+    status: row.status,
+  };
+}
+
+async function listGuestSubmissions(projectId: string): Promise<Record<string, unknown>[]> {
+  const rows = await getDb()
+    .select()
+    .from(guestSubmissions)
+    .where(eq(guestSubmissions.projectId, projectId))
+    // Oldest first, matching the old append-only array order.
+    .orderBy(guestSubmissions.createdAt, guestSubmissions.id);
+  return rows.map(toSubmissionView);
+}
+
+async function deleteGuestSubmission(projectId: string, submissionId: string): Promise<void> {
+  await getDb()
+    .delete(guestSubmissions)
+    .where(and(eq(guestSubmissions.projectId, projectId), eq(guestSubmissions.id, submissionId)));
+}
 
 function generateShareCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 31 unambiguous chars
@@ -154,10 +378,53 @@ function generateShareCode(): string {
 // Locks the previously-unauthenticated library readers (/library/:id/raw,
 // /api/public/project-context/:id, SSR /library/:id) behind owner-session or a
 // signed token, so one user's synced project is no longer world-readable.
-const projectOwners: Record<string, string> = {};
-const PROJECT_TOKEN_SECRET = crypto.randomBytes(32);
+// P1a: ownership is the durable projects.owner_session column, and the HMAC
+// secret lives in app_secrets so bridge tokens survive restarts.
 const PROJECT_TOKEN_DEFAULT_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const PROJECT_TOKEN_MAX_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (bridge share links)
+const PROJECT_TOKEN_SECRET_KEY = 'project_token_secret';
+
+let projectTokenSecret: Buffer | null = null;
+
+// Called once at startup (startServer). Prefers a PROJECT_TOKEN_SECRET env var
+// (hex-encoded 32 bytes); otherwise loads or generates a durable secret in
+// app_secrets so tokens stay valid across restarts and instances.
+async function initProjectTokenSecret(): Promise<void> {
+  const fromEnv = process.env.PROJECT_TOKEN_SECRET;
+  if (fromEnv && fromEnv.trim()) {
+    projectTokenSecret = Buffer.from(fromEnv.trim(), 'hex');
+    return;
+  }
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(appSecrets)
+    .where(eq(appSecrets.key, PROJECT_TOKEN_SECRET_KEY))
+    .limit(1);
+  if (rows.length > 0) {
+    projectTokenSecret = Buffer.from(rows[0].value, 'hex');
+    return;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  await db
+    .insert(appSecrets)
+    .values({ key: PROJECT_TOKEN_SECRET_KEY, value: generated, updatedAt: new Date() })
+    .onConflictDoNothing();
+  // Another instance may have won the race: re-read so all instances agree.
+  const reread = await db
+    .select()
+    .from(appSecrets)
+    .where(eq(appSecrets.key, PROJECT_TOKEN_SECRET_KEY))
+    .limit(1);
+  projectTokenSecret = Buffer.from(reread[0]?.value ?? generated, 'hex');
+}
+
+function requireProjectTokenSecret(): Buffer {
+  if (!projectTokenSecret) {
+    throw new PublicError(500, 'Project token secret is not initialised.');
+  }
+  return projectTokenSecret;
+}
 
 function createProjectToken(projectId: string, ttlMs = PROJECT_TOKEN_DEFAULT_TTL_MS): string {
   const safeId = String(projectId || '');
@@ -165,7 +432,7 @@ function createProjectToken(projectId: string, ttlMs = PROJECT_TOKEN_DEFAULT_TTL
   const exp = Date.now() + ttl;
   const nonce = crypto.randomBytes(8).toString('hex');
   const payload = `${safeId}.${exp}.${nonce}`;
-  const sig = crypto.createHmac('sha256', PROJECT_TOKEN_SECRET).update(payload).digest('base64url');
+  const sig = crypto.createHmac('sha256', requireProjectTokenSecret()).update(payload).digest('base64url');
   return `${exp}.${nonce}.${sig}`;
 }
 
@@ -176,7 +443,7 @@ function verifyProjectToken(token: unknown, projectId: string): boolean {
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || exp < Date.now()) return false;
   const payload = `${String(projectId || '')}.${exp}.${nonce}`;
-  const expected = crypto.createHmac('sha256', PROJECT_TOKEN_SECRET).update(payload).digest('base64url');
+  const expected = crypto.createHmac('sha256', requireProjectTokenSecret()).update(payload).digest('base64url');
   const sigBuf = Buffer.from(sig);
   const expectedBuf = Buffer.from(expected);
   if (sigBuf.length !== expectedBuf.length) return false;
@@ -187,41 +454,12 @@ function verifyProjectToken(token: unknown, projectId: string): boolean {
   }
 }
 
-function hasProjectAccess(req: express.Request, projectId: string): boolean {
-  const ownerSession = projectOwners[String(projectId || '')];
+async function hasProjectAccess(req: express.Request, projectId: string): Promise<boolean> {
+  const ownerSession = await getProjectOwnerSession(String(projectId || ''));
   if (ownerSession && ownerSession === getSessionToken(req)) return true;
   const token = String(req.query.token || req.header('x-project-token') || '');
   if (token && verifyProjectToken(token, projectId)) return true;
   return false;
-}
-
-// --- P0 security: bound guest-submission memory (public endpoints) ---
-const MAX_PATCH_CONTENT_BYTES = 256 * 1024; // 256KB per patch
-const MAX_SUBMISSION_COMMENT_CHARS = 4000;
-const MAX_SUBMISSIONS_PER_PROJECT = 200;
-
-function pushGuestSubmission(
-  projectId: string,
-  submission: any
-): { ok: boolean; error?: string; status?: number } {
-  if (typeof submission.newContent !== 'string' || submission.newContent.length > MAX_PATCH_CONTENT_BYTES) {
-    return { ok: false, error: `Patch content too large (max ${Math.floor(MAX_PATCH_CONTENT_BYTES / 1024)}KB).`, status: 413 };
-  }
-  if (typeof submission.comment === 'string' && submission.comment.length > MAX_SUBMISSION_COMMENT_CHARS) {
-    return { ok: false, error: 'Comment too long.', status: 400 };
-  }
-  if (typeof submission.filePath !== 'string' || submission.filePath.length > 500) {
-    return { ok: false, error: 'Invalid file path.', status: 400 };
-  }
-  if (!guestSubmissionsStore[projectId]) {
-    guestSubmissionsStore[projectId] = [];
-  }
-  const list = guestSubmissionsStore[projectId];
-  if (list.length >= MAX_SUBMISSIONS_PER_PROJECT) {
-    list.splice(0, list.length - MAX_SUBMISSIONS_PER_PROJECT + 1);
-  }
-  list.push(submission);
-  return { ok: true };
 }
 
 function normalizeShareCode(value: unknown): string {
@@ -487,10 +725,10 @@ app.post('/api/agents/order', async (req, res, next) => {
 });
 
 // Guest AI / Mobile URL Bridge: Fetch full raw project context for external mobile AIs
-app.get('/api/public/project-context/:projectId', (req, res) => {
+app.get('/api/public/project-context/:projectId', asyncHandler(async (req, res) => {
   const { projectId } = req.params;
-  const project = sharedProjectsStore[projectId];
-  if (!project || !hasProjectAccess(req, projectId)) {
+  const project = await getProject(projectId);
+  if (!project || !(await hasProjectAccess(req, projectId))) {
     res.status(404).json({ error: 'Project context not found. Open the project in the studio first.' });
     return;
   }
@@ -503,10 +741,10 @@ app.get('/api/public/project-context/:projectId', (req, res) => {
     instructions:
       'Inspect the files. To propose edits or advice, submit a POST request to /api/public/submit-patch/:projectId or use the web bridge interface.',
   });
-});
+}));
 
 // Guest AI / Mobile URL Bridge: Submit direct code patch or advice
-app.post('/api/public/submit-patch/:projectId', (req, res) => {
+app.post('/api/public/submit-patch/:projectId', asyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const { author = 'Mobile AI Agent', comment = 'Code optimization', filePath, newContent } = req.body;
 
@@ -526,7 +764,14 @@ app.post('/api/public/submit-patch/:projectId', (req, res) => {
     status: 'pending',
   };
 
-  const pushResult = pushGuestSubmission(projectId, submission);
+  const pushResult = await pushGuestSubmission(projectId, {
+    id: submission.id,
+    author: submission.author,
+    comment: submission.comment,
+    filePath: submission.filePath,
+    newContent: submission.newContent,
+    status: submission.status,
+  });
   if (!pushResult.ok) {
     res.status(pushResult.status || 400).json({ error: pushResult.error });
     return;
@@ -537,13 +782,14 @@ app.post('/api/public/submit-patch/:projectId', (req, res) => {
     message: 'Patch received successfully and queued for project owner review',
     submission,
   });
-});
+}));
 
 // Fetch pending submissions for project
-app.get('/api/projects/:projectId/submissions', (req, res) => {
+app.get('/api/projects/:projectId/submissions', asyncHandler(async (req, res) => {
   const { projectId } = req.params;
-  res.json({ submissions: guestSubmissionsStore[projectId] || [] });
-});
+  const submissions = await listGuestSubmissions(projectId);
+  res.json({ submissions });
+}));
 
 // GitHub Integration: Verify Personal Access Token
 app.post('/api/github/verify', async (req, res) => {
@@ -1541,38 +1787,37 @@ app.post('/api/github/apk-build/artifact', async (req, res) => {
 });
 
 // Project Synchronization & Shared Library Endpoints
-app.post('/api/projects/sync', (req, res) => {
+app.post('/api/projects/sync', asyncHandler(async (req, res) => {
   const { project } = req.body;
   const validationError = validateProjectPayload(project, 20 * 1024 * 1024, 3000);
   if (validationError) {
     res.status(400).json({ error: validationError });
     return;
   }
-  sharedProjectsStore[project.id] = project;
-  projectOwners[project.id] = getSessionToken(req);
+  await upsertProject(project as ProjectPayload, getSessionToken(req));
   res.json({ success: true, id: project.id, filesCount: project.files?.length || 0 });
-});
+}));
 
-app.get('/api/projects/:id', (req, res) => {
+app.get('/api/projects/:id', asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const project = sharedProjectsStore[id];
+  const project = await getProject(id);
   if (!project) {
     res.status(404).json({ error: 'Project not found in shared cache' });
     return;
   }
   res.json({ project });
-});
+}));
 
 // Mint a signed short-TTL access token for a project (owner only). Used by the
 // Mobile AI Bridge to hand external contributors time-limited read access.
-app.post('/api/projects/:id/access-token', rateLimit('project-token', 20, 60_000), (req, res) => {
+app.post('/api/projects/:id/access-token', rateLimit('project-token', 20, 60_000), asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const project = sharedProjectsStore[id];
+  const project = await getProject(id);
   if (!project) {
     res.status(404).json({ error: 'Project not found' });
     return;
   }
-  const ownerSession = projectOwners[id];
+  const ownerSession = await getProjectOwnerSession(id);
   const requester = getSessionToken(req);
   if (!ownerSession || ownerSession !== requester) {
     res.status(403).json({ error: 'Only the project owner can mint access tokens.' });
@@ -1582,10 +1827,10 @@ app.post('/api/projects/:id/access-token', rateLimit('project-token', 20, 60_000
   const token = createProjectToken(id, ttlMs);
   const boundedTtl = Math.min(Math.max(ttlMs, 60_000), PROJECT_TOKEN_MAX_TTL_MS);
   res.json({ token, expiresAt: Date.now() + boundedTtl });
-});
+}));
 
 // Repository Share Code Endpoints
-app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (req, res) => {
+app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), asyncHandler(async (req, res) => {
   const { projectId, expiresInHours = 168, project: providedProject } = req.body || {}; // Default 7 days
   if (!projectId) {
     res.status(400).json({ error: 'Project ID is required' });
@@ -1593,15 +1838,15 @@ app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (r
   }
   // P0 security: only the owner may share/overwrite a project (prevents cross-user poisoning).
   const requesterSession = getSessionToken(req);
-  const existingOwner = projectOwners[projectId];
+  const existingOwner = await getProjectOwnerSession(projectId);
   if (existingOwner && existingOwner !== requesterSession) {
     res.status(403).json({ error: 'You do not own this project.' });
     return;
   }
-  const sourceProject =
-    sharedProjectsStore[projectId] ||
+  const sourceProject: ProjectPayload | null =
+    (await getProject(projectId)) ||
     (providedProject && typeof providedProject === 'object' && providedProject.id === projectId
-      ? providedProject
+      ? (providedProject as ProjectPayload)
       : null);
   if (!sourceProject) {
     res.status(404).json({ error: 'Project not found. Sync the project first.' });
@@ -1613,40 +1858,49 @@ app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (r
     return;
   }
   if (providedProject && providedProject.id === projectId) {
-    sharedProjectsStore[projectId] = providedProject;
-    projectOwners[projectId] = getSessionToken(req);
+    await upsertProject(providedProject as ProjectPayload, requesterSession);
   }
 
+  const db = getDb();
   const safeHours = Math.min(Math.max(Number(expiresInHours) || 168, 1), 720);
   let shareCode = generateShareCode();
-  while (projectShareStore[shareCode]) {
+  // 12 chars from a 31-char alphabet: collisions are astronomically unlikely,
+  // but check the DB anyway so a clash can never shadow another share.
+  while (await getShare(shareCode)) {
     shareCode = generateShareCode();
   }
-  const now = Date.now();
-  const expiresAt = now + safeHours * 60 * 60 * 1000;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + safeHours * 60 * 60 * 1000);
 
-  // Only one active share code per repository: generating a new code invalidates the old one
-  for (const [existingCode, entry] of Object.entries(projectShareStore)) {
-    if (entry.projectId === projectId) delete projectShareStore[existingCode];
-  }
+  // Only one active share code per repository: generating a new code revokes
+  // the old one (soft delete — reads on a revoked code 404 exactly as before).
+  await db
+    .update(projectShares)
+    .set({ revokedAt: now })
+    .where(and(eq(projectShares.projectId, projectId), isNull(projectShares.revokedAt)));
 
-  // Keep disk and memory bounded if the app is left running for a long time.
-  const activeEntries = Object.entries(projectShareStore);
-  if (activeEntries.length >= 1000) {
-    activeEntries
-      .sort((a, b) => a[1].createdAt - b[1].createdAt)
-      .slice(0, activeEntries.length - 999)
-      .forEach(([oldCode]) => delete projectShareStore[oldCode]);
-  }
+  // Keep the table bounded: drop expired shares immediately and revoked ones a
+  // week later (short audit trail). Replaces the old in-memory 1000-entry cap;
+  // active shares are never auto-deleted, they simply expire.
+  const revokedCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  await db
+    .delete(projectShares)
+    .where(
+      or(
+        lt(projectShares.expiresAt, now),
+        and(isNotNull(projectShares.revokedAt), lt(projectShares.revokedAt, revokedCutoff)),
+      ),
+    );
 
-  const { shareCode: _ignoredShareCode, ...projectSnapshot } = sourceProject as Record<string, any>;
-  projectShareStore[shareCode] = {
+  const { shareCode: _ignoredShareCode, ...projectSnapshot } = sourceProject as Record<string, unknown>;
+  await db.insert(projectShares).values({
+    code: shareCode,
     projectId,
-    project: projectSnapshot,
+    createdBySession: requesterSession,
+    snapshot: projectSnapshot,
     createdAt: now,
     expiresAt,
-  };
-  persistProjectShareStore();
+  });
 
   const forwardedProto = (req.get('x-forwarded-proto') || '').split(',')[0].trim();
   const protocol = forwardedProto || req.protocol;
@@ -1654,80 +1908,80 @@ app.post('/api/projects/share', rateLimit('share-create', 6, 60 * 60 * 1000), (r
     success: true,
     shareCode,
     shareUrl: `${protocol}://${req.get('host')}/import/${shareCode}`,
-    expiresAt,
+    expiresAt: expiresAt.getTime(),
     expiresInHours: safeHours,
-    fileCount: projectSnapshot.files?.length || 0,
+    fileCount: (projectSnapshot.files as unknown[] | undefined)?.length || 0,
   });
-});
+}));
 
-app.get('/api/projects/share/:shareCode', (req, res) => {
+app.get('/api/projects/share/:shareCode', asyncHandler(async (req, res) => {
   const code = normalizeShareCode(req.params.shareCode);
-  const shareData = projectShareStore[code];
+  const shareData = await getShare(code);
 
-  if (!shareData) {
+  if (!shareData || shareData.revokedAt) {
     res.status(404).json({ error: 'Invalid or expired share code' });
     return;
   }
 
-  if (Date.now() > shareData.expiresAt) {
-    delete projectShareStore[code];
-    persistProjectShareStore();
+  if (shareData.expiresAt.getTime() <= Date.now()) {
+    await getDb().update(projectShares).set({ revokedAt: new Date() }).where(eq(projectShares.code, code));
     res.status(410).json({ error: 'Share code has expired' });
     return;
   }
 
+  const snapshot = shareData.snapshot as ProjectPayload;
   res.json({
     success: true,
-    project: shareData.project,
+    project: snapshot,
     shareCode: code,
-    fileCount: shareData.project?.files?.length || 0,
-    createdAt: shareData.createdAt,
-    expiresAt: shareData.expiresAt,
+    fileCount: snapshot.files?.length || 0,
+    createdAt: toMillis(shareData.createdAt),
+    expiresAt: toMillis(shareData.expiresAt),
   });
-});
+}));
 
-app.post('/api/projects/import-share', (req, res) => {
+app.post('/api/projects/import-share', asyncHandler(async (req, res) => {
   const code = normalizeShareCode(req.body?.shareCode);
   if (!code) {
     res.status(400).json({ error: 'Share code is required' });
     return;
   }
 
-  const shareData = projectShareStore[code];
-  if (!shareData) {
+  const shareData = await getShare(code);
+  if (!shareData || shareData.revokedAt) {
     res.status(404).json({ error: 'Invalid or expired share code' });
     return;
   }
 
-  if (Date.now() > shareData.expiresAt) {
-    delete projectShareStore[code];
-    persistProjectShareStore();
+  if (shareData.expiresAt.getTime() <= Date.now()) {
+    await getDb().update(projectShares).set({ revokedAt: new Date() }).where(eq(projectShares.code, code));
     res.status(410).json({ error: 'Share code has expired' });
     return;
   }
 
   // Return the project for client to import
+  const snapshot = shareData.snapshot as ProjectPayload;
   res.json({
     success: true,
-    project: shareData.project,
+    project: snapshot,
     shareCode: code,
-    fileCount: shareData.project?.files?.length || 0,
+    fileCount: snapshot.files?.length || 0,
   });
-});
+}));
 
-app.delete('/api/projects/share/:shareCode', rateLimit('share-revoke', 20, 60 * 60 * 1000), (req, res) => {
+app.delete('/api/projects/share/:shareCode', rateLimit('share-revoke', 20, 60 * 60 * 1000), asyncHandler(async (req, res) => {
   const code = normalizeShareCode(req.params.shareCode);
-  if (!projectShareStore[code]) {
+  const shareData = await getShare(code);
+  if (!shareData || shareData.revokedAt) {
     res.status(404).json({ error: 'Share code not found or already revoked' });
     return;
   }
-  delete projectShareStore[code];
-  persistProjectShareStore();
+  await getDb().update(projectShares).set({ revokedAt: new Date() }).where(eq(projectShares.code, code));
   res.json({ success: true, shareCode: code, revoked: true });
-});
+}));
 
 // Guest AI Patch Submissions API
-app.post('/api/bridge/submit', (req, res) => {
+app.post('/api/bridge/submit', asyncHandler(async (req, res) => {
   const { projectId, author, comment, filePath, newContent } = req.body || {};
   if (!projectId || !filePath || !newContent) {
     res.status(400).json({ error: 'Missing required submission fields' });
@@ -1754,7 +2008,14 @@ app.post('/api/bridge/submit', (req, res) => {
     status: 'pending' as const,
   };
 
-  const pushResult = pushGuestSubmission(projectId, submission);
+  const pushResult = await pushGuestSubmission(projectId, {
+    id: submission.id,
+    author: submission.author,
+    comment: submission.comment,
+    filePath: submission.filePath,
+    newContent: submission.newContent,
+    status: submission.status,
+  });
   if (!pushResult.ok) {
     res.status(pushResult.status || 400).json({ error: pushResult.error });
     return;
@@ -1768,32 +2029,31 @@ app.post('/api/bridge/submit', (req, res) => {
   }
 
   res.json({ success: true, submission });
-});
+}));
 
-app.get('/api/bridge/submissions/:projectId', (req, res) => {
+app.get('/api/bridge/submissions/:projectId', asyncHandler(async (req, res) => {
   const { projectId } = req.params;
-  const list = guestSubmissionsStore[projectId] || [];
-  res.json({ submissions: list });
-});
+  const submissions = await listGuestSubmissions(projectId);
+  res.json({ submissions });
+}));
 
-app.delete('/api/bridge/submissions/:projectId/:submissionId', (req, res) => {
+app.delete('/api/bridge/submissions/:projectId/:submissionId', asyncHandler(async (req, res) => {
   const { projectId, submissionId } = req.params;
-  const list = guestSubmissionsStore[projectId] || [];
-  guestSubmissionsStore[projectId] = list.filter((item: any) => item.id !== submissionId);
+  await deleteGuestSubmission(projectId, submissionId);
   res.json({ success: true });
-});
+}));
 
 // Plain Text / Markdown Raw Library endpoint for Claude, ChatGPT, and AI web crawlers
-app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw'], (req, res) => {
+app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw'], asyncHandler(async (req, res) => {
   const id = req.params.id;
-  const project = id ? sharedProjectsStore[id] : undefined;
+  const project = id ? await getProject(id) : undefined;
 
-  if (!project || !hasProjectAccess(req, id)) {
+  if (!project || !(await hasProjectAccess(req, id))) {
     res.status(404).type('text/plain').send('Not found.');
     return;
   }
 
-  let output = `# ${project.name} (${project.type.toUpperCase()})\n`;
+  let output = `# ${project.name} (${(project.type || '').toUpperCase()})\n`;
   output += `Description: ${project.description || 'No description provided'}\n`;
   output += `Total Files: ${project.files?.length || 0}\n`;
   output += `Last Modified: ${new Date(project.updatedAt || Date.now()).toISOString()}\n\n`;
@@ -1803,8 +2063,8 @@ app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw']
   output += `2. If you want to submit a code patch, generate updated code with exact file path.\n`;
   output += `=====================================================\n\n`;
 
-  project.files?.forEach((file: any, index: number) => {
-    output += `\n### FILE [${index + 1}/${project.files.length}]: ${file.path}\n`;
+  project.files?.forEach((file: ProjectFilePayload, index: number) => {
+    output += `\n### FILE [${index + 1}/${project.files?.length}]: ${file.path}\n`;
     output += `Language: ${file.language || 'text'}\n`;
     output += `\`\`\`${file.language || ''}\n`;
     output += `${file.content}\n`;
@@ -1813,14 +2073,14 @@ app.get(['/library/:id/raw', '/api/library/:id/raw', '/raw/:id', '/library/raw']
   });
 
   res.type('text/plain; charset=utf-8').send(output);
-});
+}));
 
 // Server-Rendered HTML Library View (Never shows white screen even without JavaScript)
-app.get(['/library', '/library/:id'], (req, res) => {
+app.get(['/library', '/library/:id'], asyncHandler(async (req, res) => {
   const id = req.params.id;
-  const project = id ? sharedProjectsStore[id] : undefined;
+  const project = id ? await getProject(id) : undefined;
 
-  if (!project || !hasProjectAccess(req, id)) {
+  if (!project || !(await hasProjectAccess(req, id))) {
     res.status(404).type('html').send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1869,7 +2129,7 @@ app.get(['/library', '/library/:id'], (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(project.name)} - Code Library & AI Bridge</title>
+  <title>${escapeHtml(project.name ?? '')} - Code Library & AI Bridge</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #020617; color: #f1f5f9; margin: 0; padding: 1.5rem; }
@@ -1895,8 +2155,8 @@ app.get(['/library', '/library/:id'], (req, res) => {
   <div class="container">
     
     <div class="header">
-      <span class="badge">${escapeHtml(project.type.toUpperCase())}</span>
-      <h1>${escapeHtml(project.name)}</h1>
+      <span class="badge">${escapeHtml((project.type || '').toUpperCase())}</span>
+      <h1>${escapeHtml(project.name ?? '')}</h1>
       <p class="desc">${escapeHtml(project.description || 'Android & Web Code Repository')}</p>
 
       <div class="links-bar">
@@ -1952,7 +2212,7 @@ app.get(['/library', '/library/:id'], (req, res) => {
   </div>
 </body>
 </html>`);
-});
+}));
 
 function escapeHtml(str: string): string {
   if (!str) return '';
@@ -2371,6 +2631,20 @@ async function startServer() {
     for (const error of guards.errors) {
       console.error(`[devsync] ${error}`);
     }
+    process.exit(1);
+  }
+
+  // P1a bootstrap: durable token secret, one-shot share-store migration and
+  // expired-session pruning. Fail fast if the database is unreachable — a
+  // silent in-memory fallback would mean silent data loss.
+  try {
+    await initProjectTokenSecret();
+    await migrateShareStoreFile();
+    const pruned = await pruneExpiredSessions();
+    if (pruned > 0) console.log(`[devsync] pruned ${pruned} expired session(s)`);
+    startSessionPruning();
+  } catch (err) {
+    console.error('[devsync] database bootstrap failed:', err);
     process.exit(1);
   }
 

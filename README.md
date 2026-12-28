@@ -37,7 +37,7 @@ in your browser.
 | UI        | React 19, TypeScript, Tailwind CSS 4, Vite 6      |
 | Server    | Express 4, tsx (dev), esbuild (bundle)            |
 | Execution | `@e2b/code-interpreter` (cloud sandboxes)         |
-| Storage   | IndexedDB + localStorage (client), in-memory (server) |
+| Storage   | IndexedDB + localStorage (client), PostgreSQL/Neon + Drizzle (server) |
 | Tests     | Vitest                                            |
 | Quality   | TypeScript strict ratchet, ESLint (flat config)   |
 
@@ -49,7 +49,8 @@ Requires [Bun](https://bun.sh) (the project uses `bun.lock` as its only lockfile
 
 ```bash
 bun install
-cp .env.example .env   # optional; sane defaults are built in
+cp .env.example .env   # then set DATABASE_URL — required since P1a
+bun run db:migrate     # create the database tables
 bun run dev            # http://localhost:3000
 ```
 
@@ -77,7 +78,10 @@ in `localStorage`.
 | `bun run lint:code` | ESLint only.                                                         |
 | `bun run test`      | Run the Vitest suite.                                                |
 | `bun run verify`    | **Deploy gate:** lint + test + build, in that order.                 |
-| `bun run clean`     | Remove build output.                                                 |
+| `bun run clean`       | Remove build output.                                                |
+| `bun run db:generate` | Generate a SQL migration from `server/db/schema.ts`.                |
+| `bun run db:migrate`  | Apply migrations to the database in `DATABASE_URL`.                 |
+| `bun run db:studio`   | Open Drizzle Studio against the database.                           |
 
 ---
 
@@ -87,9 +91,11 @@ Server-side environment variables (see `.env.example`):
 
 | Variable      | Default         | Purpose                                              |
 | ------------- | --------------- | ---------------------------------------------------- |
+| `DATABASE_URL`| — (required)    | PostgreSQL (Neon) connection string. Since P1a the server stores sessions, projects, shares and guest submissions in the database and refuses to start without it. |
 | `PORT`        | `3000`          | Port for the Express + Vite server.                  |
 | `NODE_ENV`    | `development`   | `production` serves `dist/` and enables strict headers. |
 | `DISABLE_HMR` | `false`         | Disables Vite HMR and file watching.                 |
+| `PROJECT_TOKEN_SECRET` | auto    | Optional hex-encoded 32-byte HMAC secret for project access tokens. When unset, a durable secret is generated into the `app_secrets` table. |
 
 Everything else is BYOK and supplied per-request from the browser:
 
@@ -106,7 +112,10 @@ Everything else is BYOK and supplied per-request from the browser:
 ```
 server.ts                 Express app: routes, middleware wiring, Vite integration
 server/
-  security.ts             Sessions, same-origin checks, CSP/security headers, rate limiting
+  db/
+    schema.ts             Drizzle schema: Better Auth tables + projects/shares/submissions
+    client.ts             Lazy Neon (pg) connection + Drizzle instance
+  security.ts             DB-backed sessions, same-origin checks, CSP/security headers, rate limiting
   sandboxRunner.ts        E2B-only code execution (no host fallback, by design)
   languageMatrix.ts       Static curated language capability matrix
   ssrf.ts                 SSRF-safe URL normalization and fetch
@@ -177,6 +186,9 @@ On startup the server runs a set of guards (`server/deployGuard.ts`) before it
 binds a port:
 
 - `PORT` must be an integer in `1..65535`; anything else is fatal.
+- `DATABASE_URL` must be set; since P1a the server stores sessions, projects,
+  shares and submissions in PostgreSQL and refuses to start without it (a
+  silent in-memory fallback would mean silent data loss).
 - An unrecognised `NODE_ENV` produces a warning, because only `production`
   serves the built client — every other value runs the Vite dev middleware.
 - In production, `dist/index.html` must exist. Without it the server would

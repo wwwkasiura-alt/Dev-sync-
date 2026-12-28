@@ -1,10 +1,17 @@
 import crypto from 'crypto';
+import { eq, lt } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
+import { getDb } from './db/client.js';
+import { session as sessionTable } from './db/schema.js';
 
 export const SESSION_COOKIE = 'devsync_session';
 const SESSION_HEADER = 'x-devsync-session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const MAX_SESSIONS = 5000;
+// Sliding-TTL writes are throttled: an active session's expiry is extended at
+// most once per hour, so a busy session costs ~1 UPDATE/hour instead of one
+// per request. Idle sessions still expire exactly SESSION_TTL_MS after their
+// last extension, matching the old in-memory semantics.
+const SESSION_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 
 // Error whose message is developer-authored and safe to expose to clients
 // (e.g. "Sandbox not configured"). Anything else is genericized by the
@@ -17,13 +24,6 @@ export class PublicError extends Error {
     this.statusCode = statusCode;
   }
 }
-
-type SessionRecord = {
-  createdAt: number;
-  lastSeen: number;
-};
-
-const sessions = new Map<string, SessionRecord>();
 
 type RateBucket = {
   count: number;
@@ -52,57 +52,73 @@ export function getSessionToken(req: Request): string {
   return String(cookies[SESSION_COOKIE] || '').trim();
 }
 
-function pruneSessions(now = Date.now()) {
-  for (const [token, session] of sessions) {
-    if (now - session.lastSeen > SESSION_TTL_MS) sessions.delete(token);
-  }
-  if (sessions.size > MAX_SESSIONS) {
-    const entries = [...sessions.entries()].sort((a, b) => a[1].lastSeen - b[1].lastSeen);
-    for (let i = 0; i < entries.length - MAX_SESSIONS; i++) {
-      sessions.delete(entries[i][0]);
-    }
-  }
+async function touchSession(token: string, now: number, lastTouchedMs: number): Promise<void> {
+  if (now - lastTouchedMs <= SESSION_TOUCH_INTERVAL_MS) return;
+  await getDb()
+    .update(sessionTable)
+    .set({ expiresAt: new Date(now + SESSION_TTL_MS), updatedAt: new Date(now) })
+    .where(eq(sessionTable.token, token));
 }
 
-export function ensureSession(req: Request, res: Response) {
+export async function ensureSessionAsync(req: Request, res: Response): Promise<void> {
   const now = Date.now();
+  const db = getDb();
   const existingToken = getSessionToken(req);
-  const existing = existingToken ? sessions.get(existingToken) : undefined;
+  const existing = existingToken
+    ? (await db.select().from(sessionTable).where(eq(sessionTable.token, existingToken)).limit(1))[0]
+    : undefined;
 
-  if (existing && now - existing.lastSeen <= SESSION_TTL_MS) {
-    existing.lastSeen = now;
-    res.cookie(SESSION_COOKIE, existingToken, {
+  const setSessionCookie = (token: string): void => {
+    res.cookie(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: req.secure,
       maxAge: SESSION_TTL_MS,
       path: '/',
     });
+  };
+
+  if (existing && existing.expiresAt.getTime() > now) {
+    await touchSession(existingToken, now, existing.updatedAt.getTime());
+    setSessionCookie(existingToken);
     res.json({ token: existingToken, expiresInMs: SESSION_TTL_MS, reused: true });
     return;
   }
 
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { createdAt: now, lastSeen: now });
-  pruneSessions(now);
-
-  res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: req.secure,
-    maxAge: SESSION_TTL_MS,
-    path: '/',
+  await db.insert(sessionTable).values({
+    id: crypto.randomUUID(),
+    token,
+    expiresAt: new Date(now + SESSION_TTL_MS),
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+    // Anonymous device session: no user until P1b's Better Auth login links one.
+    userId: null,
+    ipAddress: req.ip ?? null,
+    userAgent: req.header('user-agent') ?? null,
   });
+
+  setSessionCookie(token);
   res.json({ token, expiresInMs: SESSION_TTL_MS, reused: false });
 }
 
-export function requireSession(req: Request, res: Response, next: NextFunction) {
+// Express 4 does not catch async rejections, so the exported middleware keeps
+// its synchronous signature and routes failures to the central error handler.
+export function ensureSession(req: Request, res: Response, next: NextFunction): void {
+  ensureSessionAsync(req, res).catch(next);
+}
+
+async function requireSessionAsync(req: Request, res: Response, next: NextFunction): Promise<void> {
   const now = Date.now();
   const token = getSessionToken(req);
-  const session = token ? sessions.get(token) : undefined;
+  const row = token
+    ? (await getDb().select().from(sessionTable).where(eq(sessionTable.token, token)).limit(1))[0]
+    : undefined;
 
-  if (!session || now - session.lastSeen > SESSION_TTL_MS) {
-    if (token) sessions.delete(token);
+  if (!row || row.expiresAt.getTime() <= now) {
+    if (row) {
+      await getDb().delete(sessionTable).where(eq(sessionTable.token, token));
+    }
     res.status(401).json({
       error: 'Session expired or missing. Reload the app and try again.',
       code: 'SESSION_REQUIRED',
@@ -110,15 +126,40 @@ export function requireSession(req: Request, res: Response, next: NextFunction) 
     return;
   }
 
-  session.lastSeen = now;
+  await touchSession(token, now, row.updatedAt.getTime());
   (req as Request & { devsyncSession?: string }).devsyncSession = token;
   next();
 }
 
-// Revoke a session token (logout). Removes it from the in-memory store so it can
-// no longer be used, even if the cookie/header still carries it.
-export function destroySession(token: string): void {
-  if (token) sessions.delete(token);
+export function requireSession(req: Request, res: Response, next: NextFunction): void {
+  requireSessionAsync(req, res, next).catch(next);
+}
+
+// Revoke a session token (logout). Removes the row so it can no longer be used,
+// even if the cookie/header still carries it.
+export async function destroySession(token: string): Promise<void> {
+  if (!token) return;
+  await getDb().delete(sessionTable).where(eq(sessionTable.token, token));
+}
+
+export async function pruneExpiredSessions(): Promise<number> {
+  const deleted = await getDb()
+    .delete(sessionTable)
+    .where(lt(sessionTable.expiresAt, new Date()))
+    .returning({ id: sessionTable.id });
+  return deleted.length;
+}
+
+let pruneTimer: ReturnType<typeof setInterval> | null = null;
+
+export function startSessionPruning(intervalMs: number = 15 * 60 * 1000): void {
+  if (pruneTimer) return;
+  pruneTimer = setInterval(() => {
+    pruneExpiredSessions().catch((err: unknown) => {
+      console.warn('[devsync] session pruning failed:', err);
+    });
+  }, intervalMs);
+  pruneTimer.unref();
 }
 
 export function rateLimit(name: string, max: number, windowMs: number) {
